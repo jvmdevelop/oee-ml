@@ -13,7 +13,7 @@ from app.domain import analytics
 from app.domain.cycles import slow_series
 from app.domain.insight import PastStop, StopFact, find_repeat, shift_insight
 from app.domain.oee import compute
-from app.domain.stops import CATEGORIES, Stop, match_stops, minutes_by_category
+from app.domain.stops import CATEGORIES, CATEGORY_CODES, Stop, match_stops, minutes_by_category
 from app.ingest.csv_loader import NewEvent, append
 from app.store.db import EventType
 from app.store.projection import list_shifts, load_shift
@@ -144,8 +144,8 @@ class ShiftService:
         facts = []
         for m, sh in list_shifts(session):
             data = load_shift(session, m, sh)
-            if data.in_progress:
-                continue  # идущая смена исказит итоги
+            if data.in_progress or not data.states:
+                continue  # идущая смена или только план (из 1С, работы ещё нет) исказят итоги
             stops = match_stops(data)
             facts.append(analytics.ShiftFacts(
                 m, sh, data.plan.product, data.plan.start, compute(data), data.plan.ideal_s_per_piece,
@@ -178,6 +178,29 @@ class ShiftService:
         )
         self.advisor.learn(stop, d.category)
         return self.view(session, machine_id, shift_id)
+
+    def downtime_1c(self, session: Session, date_from: str, date_to: str, confirmed_only: bool = False) -> s.Downtime1COut:
+        """Простои за период [date_from, date_to] (даты смен, местное время) — контракт обмена с 1С:ERP.
+        Без LLM: категория — решение мастера или классификатор."""
+        items = []
+        for m, sh in list_shifts(session):
+            data = load_shift(session, m, sh, with_cycles=False)
+            day = _l(data.plan.start).date().isoformat()
+            if not (date_from <= day <= date_to) or data.in_progress:
+                continue
+            for st in match_stops(data):
+                if confirmed_only and st.decision is None:
+                    continue
+                cat = self.advisor.base_category(st)
+                items.append(s.Downtime1C(
+                    id=f"{m}/{sh}/{st.record_id}", machine_id=m, shift_id=sh, product=data.plan.product, date=day,
+                    start=_l(st.interval.start), end=_l(st.interval.end), minutes=st.minutes,
+                    lost_pieces=round(st.minutes * 60 / data.plan.ideal_s_per_piece, 1),
+                    reason=cat, reason_code=CATEGORY_CODES[cat], confirmed=st.decision is not None,
+                    confirmed_by=st.decision.user if st.decision else "", comment=st.decision.comment if st.decision else "",
+                ))
+        items.sort(key=lambda x: x.start)
+        return s.Downtime1COut(generated_at=_l(datetime.now(timezone.utc)), date_from=date_from, date_to=date_to, items=items)
 
     def export_stops_csv(self, session: Session, machine_id: str, shift_id: str) -> str:
         """Выгрузка простоев (формат для обработки загрузки в 1С:ERP)."""

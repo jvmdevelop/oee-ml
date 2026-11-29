@@ -6,6 +6,8 @@ from datetime import datetime
 from app.domain.models import Decision, Message, Note, ShiftData, StateInterval
 
 CATEGORIES = ("поломка", "переналадка", "ожидание сырья", "иное")
+# коды причин для обмена с 1С: стабильны, не зависят от текста категории
+CATEGORY_CODES = {"поломка": "BREAKDOWN", "переналадка": "CHANGEOVER", "ожидание сырья": "MATERIAL", "иное": "OTHER"}
 UNKNOWN = "не определено"
 
 

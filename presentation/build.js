@@ -247,7 +247,7 @@ boxes.forEach(([h, d, x], i) => {
   s.addText(d, { x: x + 0.15, y: 2.3, w: 1.7, h: 0.95, fontSize: 12, color: i === 0 ? "D4D4D4" : HEX.muted, margin: 0, valign: "top", isTextBox: true });
   s.addShape(pres.shapes.LINE, { x: x - 0.22, y: 2.42, w: 0.18, h: 0, line: { color: HEX.muted, width: 1.5, endArrowType: "triangle" }, objectName: "стрелка" });
 });
-const stack = ["FastAPI", "SQLite → Postgres", "React + Ant Design", "scikit-learn", "NVIDIA NIM", "Docker", "51 тест · CI"];
+const stack = ["FastAPI", "SQLite → Postgres", "React + Ant Design", "scikit-learn", "NVIDIA NIM", "Docker", "56 тестов · CI"];
 let sx = 0.5;
 stack.forEach((t) => {
   const w = 0.22 + t.length * 0.085;
@@ -266,7 +266,7 @@ const pilot = [
   ["Развёртывание", "docker compose up на сервере цеха; мастер открывает браузер на планшете или ПК", HEX.ink],
   ["Перенос данных", "кнопка «Загрузить CSV»: выгрузка из SCADA / Excel в формате кейса", HEX.blue],
   ["Кто вносит", "сигналы — шлюз станков; план — плановик в 1С; брак — ОТК; причины — мастер", HEX.amber],
-  ["1С:ERP и офлайн", "выгрузка простоев по причинам для 1С; без интернета работает на классификаторе", HEX.greenDark],
+  ["1С:ERP и офлайн", "план — из 1С по OData; простои — в регистр расширения 1С (код готов); без интернета — классификатор", HEX.greenDark],
 ];
 pilot.forEach(([h, d, c], i) => {
   const col = i % 2, row = Math.floor(i / 2);
@@ -287,8 +287,8 @@ s.addText("Мастер понимает, почему не выполнен п�
 const crit = [
   ["Боль", "вывод «почему» + причины остановок"],
   ["Работает вживую", "онлайн-демо, эмулятор, медленные циклы"],
-  ["Тех. качество", "журнал событий, 51 тест в CI, Postgres-ready"],
-  ["Пилот", "Docker, импорт CSV, выгрузка в 1С"],
+  ["Тех. качество", "журнал событий, 56 тестов в CI, Postgres-ready"],
+  ["Пилот", "Docker, импорт CSV, обмен с 1С: OData + расширение"],
   ["Удобство", "1 экран, Enter / 1–4, без обучения"],
 ];
 crit.forEach(([h, d], i) => {

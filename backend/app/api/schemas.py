@@ -211,3 +211,29 @@ class AnalyticsOut(BaseModel):
     money: float | None
     currency: str
     missing_prices: list[str]
+
+
+class Downtime1C(BaseModel):
+    """Простой для 1С. id — ключ идемпотентной загрузки: повторная выгрузка обновляет запись, а не дублирует."""
+    id: str
+    machine_id: str
+    shift_id: str
+    product: str
+    date: str  # дата смены, YYYY-MM-DD (местное время завода)
+    start: datetime
+    end: datetime
+    minutes: float
+    lost_pieces: float  # недовыпуск из-за простоя по идеальному циклу
+    reason: str  # поломка | переналадка | ожидание сырья | иное
+    reason_code: str  # BREAKDOWN | CHANGEOVER | MATERIAL | OTHER
+    confirmed: bool  # False -> причина по подсказке ИИ, мастер ещё не подтвердил
+    confirmed_by: str
+    comment: str
+
+
+class Downtime1COut(BaseModel):
+    version: int = 1
+    generated_at: datetime
+    date_from: str
+    date_to: str
+    items: list[Downtime1C]

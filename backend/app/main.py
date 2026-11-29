@@ -3,6 +3,7 @@ import asyncio
 import os
 import secrets
 import tempfile
+from datetime import date
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -36,6 +37,7 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
     factory = make_session_factory(db_url)
     demo_mode = os.getenv("DEMO_MODE") == "1"
     ingest_token = os.getenv("INGEST_TOKEN", "")  # пусто -> вход сигналов открыт (разработка)
+    exchange_token = os.getenv("EXCHANGE_TOKEN", "")  # обмен с 1С; пусто -> выгрузка открыта (только чтение)
     service = ShiftService(advisor or CauseAdvisor())
     bus = EventBus()
     service.advisor.on_ready = lambda key: bus.publish(*key, ["AI"])  # объяснение LLM готово
@@ -96,6 +98,19 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
             raise HTTPException(422, f"неизвестная категория: {e}")
         except (ShiftNotFound, StopNotFound) as e:
             raise HTTPException(404, f"не найдено: {e}")
+
+    def require_exchange(authorization: str = Header(default="")):
+        if exchange_token and not secrets.compare_digest(authorization, f"Bearer {exchange_token}"):
+            raise HTTPException(401, "нужен токен: Authorization: Bearer <EXCHANGE_TOKEN>")
+
+    @app.get("/api/1c/downtime", response_model=s.Downtime1COut, dependencies=[Depends(require_exchange)],
+             tags=["1С"], summary="Простои по причинам для 1С:ERP")
+    def downtime_1c(date_from: date, date_to: date, confirmed_only: bool = False, session: Session = Depends(db)):
+        """Простои за период (даты смен). Ключ записи `id` стабилен: 1С обновляет запись при повторной загрузке.
+        `confirmed_only=true` — только подтверждённые мастером. Код обработки 1С — `integration/1c/`."""
+        if date_from > date_to:
+            raise HTTPException(422, "date_from позже date_to")
+        return service.downtime_1c(session, date_from.isoformat(), date_to.isoformat(), confirmed_only)
 
     @app.get("/api/shifts/{machine_id}/{shift_id}/export.csv")
     def export(machine_id: str, shift_id: str, session: Session = Depends(db)):
