@@ -10,12 +10,12 @@ class ShiftNotFound(LookupError):
     pass
 
 
-def load_shift(session: Session, machine_id: str, shift_id: str) -> ShiftData:
-    events = session.scalars(
-        select(Event)
-        .where(Event.machine_id == machine_id, Event.shift_id == shift_id)
-        .order_by(Event.ts, Event.id)
-    ).all()
+def load_shift(session: Session, machine_id: str, shift_id: str, with_cycles: bool = True) -> ShiftData:
+    """with_cycles=False — без событий циклов (их сотни): для истории остановок станка."""
+    q = select(Event).where(Event.machine_id == machine_id, Event.shift_id == shift_id)
+    if not with_cycles:
+        q = q.where(Event.type != EventType.CYCLE)
+    events = session.scalars(q.order_by(Event.ts, Event.id)).all()
 
     plan_ev = next((e for e in events if e.type == EventType.SHIFT_PLAN), None)
     if plan_ev is None:

@@ -44,7 +44,7 @@ class ShiftService:
         shifts = [sh for m, sh in list_shifts(session) if m == machine_id]
         past = []
         for sh in shifts:
-            for st in match_stops(load_shift(session, machine_id, sh)):
+            for st in match_stops(load_shift(session, machine_id, sh, with_cycles=False)):
                 past.append(PastStop(sh, st.record_id, st.interval.start, st.minutes, self.advisor.base_category(st)))
         return past, len(shifts)
 

@@ -71,4 +71,5 @@ class CauseAdvisor:
 
     def learn(self, stop: Stop, category: str) -> None:
         """Решение мастера -> пример для классификатора (по заметке: она уточняет причину)."""
-        self.clf.learn(stop.master_text or stop.machine_text, category)
+        # дообучение в фоне: ответ мастеру не ждёт переобучения модели
+        self._pool.submit(self.clf.learn, stop.master_text or stop.machine_text, category)
