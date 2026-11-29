@@ -1,0 +1,117 @@
+"""DTO API. Время — ISO с локальным смещением завода."""
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class Oee(BaseModel):
+    availability: float
+    performance: float
+    quality: float
+    oee: float
+
+
+class Output(BaseModel):
+    target_good: int
+    good: int
+    shortfall: int
+    rejected: int
+    total: int
+    theoretical_max: int
+
+
+class Times(BaseModel):
+    planned_min: float
+    run_min: float
+    stop_min: float
+    no_signal_min: float
+    coverage: float
+
+
+class Losses(BaseModel):
+    """Потери в штуках."""
+    availability: float
+    performance: float
+    quality: int
+
+
+class StateOut(BaseModel):
+    record_id: str
+    start: datetime
+    end: datetime
+    state: str
+
+
+class RecordOut(BaseModel):
+    record_id: str
+    start: datetime
+    end: datetime | None = None
+    text: str
+
+
+class AiOut(BaseModel):
+    category: str
+    confidence: float
+    needs_clarification: bool
+    reason: str
+    explanation: str
+    question: str
+    source: str
+    machine_label: str | None
+    master_label: str | None
+
+
+class DecisionOut(BaseModel):
+    category: str
+    user: str
+    time: datetime
+    comment: str
+
+
+class StopOut(BaseModel):
+    record_id: str
+    start: datetime
+    end: datetime
+    minutes: float
+    machine: list[RecordOut]
+    master: list[RecordOut]
+    ai: AiOut
+    decision: DecisionOut | None
+    history: list[DecisionOut]
+    category: str  # итоговая: решение мастера, иначе подсказка ИИ
+    confirmed: bool
+
+
+class ShiftSummary(BaseModel):
+    machine_id: str
+    shift_id: str
+    product: str
+    start: datetime
+    end: datetime
+    oee: float
+    shortfall: int
+    coverage: float
+    open_stops: int  # без решения мастера
+
+
+class ShiftView(BaseModel):
+    summary: ShiftSummary
+    output: Output
+    oee: Oee
+    times: Times
+    losses: Losses
+    states: list[StateOut]
+    stops: list[StopOut]
+    minutes_by_category: dict[str, float]
+    categories: list[str]
+
+
+class DecisionIn(BaseModel):
+    category: str
+    user: str = Field(default="мастер", max_length=64)
+    comment: str = Field(default="", max_length=500)
+
+
+class ImportResult(BaseModel):
+    added: int
+    shifts: list[str]
