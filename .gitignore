@@ -6,3 +6,8 @@ node_modules/
 dist/
 data/KDR_OEE_Jury.zip
 data/jury/
+
+# личные файлы работы с ИИ
+hti.md
+CLAUDE.md
+AGENTS.md

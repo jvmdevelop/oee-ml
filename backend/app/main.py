@@ -1,5 +1,6 @@
 """FastAPI: точка входа. Запуск: uv run uvicorn app.main:app --reload"""
 import asyncio
+import os
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,6 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, Response, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
+from sqlalchemy import delete  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.ai.service import CauseAdvisor  # noqa: E402
@@ -20,7 +22,8 @@ from app.api.bus import EventBus  # noqa: E402
 from app.api.service import BadCategory, ShiftService, StopNotFound  # noqa: E402
 from app.emulator.tpa import DEFAULT_FOLDER, Emulator, build_timeline, live_shift_id  # noqa: E402
 from app.ingest.csv_loader import PARSERS, NewEvent, append, import_folder  # noqa: E402
-from app.store.db import EventType, make_session_factory  # noqa: E402
+from app.ai.classifier import TextClassifier  # noqa: E402
+from app.store.db import Event, EventType, make_session_factory  # noqa: E402
 from app.store.projection import ShiftNotFound, list_shifts  # noqa: E402
 
 DATA_DIR = Path(__file__).parents[2] / "data" / "teams"
@@ -30,6 +33,7 @@ FRONT_DIST = Path(__file__).parents[2] / "frontend" / "dist"  # собранны
 
 def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, seed_demo: bool = True) -> FastAPI:
     factory = make_session_factory(db_url)
+    demo_mode = os.getenv("DEMO_MODE") == "1"
     service = ShiftService(advisor or CauseAdvisor())
     bus = EventBus()
     service.advisor.on_ready = lambda key: bus.publish(*key, ["AI"])  # объяснение LLM готово
@@ -63,7 +67,7 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "llm": service.advisor.llm.enabled, "model": service.advisor.llm.model}
+        return {"ok": True, "llm": service.advisor.llm.enabled, "model": service.advisor.llm.model, "demo": demo_mode}
 
     @app.get("/api/shifts", response_model=list[s.ShiftSummary])
     def shifts(session: Session = Depends(db)):
@@ -112,6 +116,18 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
                 raise HTTPException(422, f"ошибка формата: {e}")
         return s.ImportResult(added=added, shifts=[f"{m}/{sh}" for m, sh in list_shifts(session)])
 
+    @app.post("/api/demo/reset")
+    def demo_reset(session: Session = Depends(db)):
+        """Публичное демо: вернуть исходные данные (решения мастера и эмулятор удаляются)."""
+        if not demo_mode:
+            raise HTTPException(404, "доступно только в демо-режиме")
+        session.execute(delete(Event).where(Event.source.in_(["ui", "emulator"])))
+        session.commit()
+        service.advisor.clf = TextClassifier()  # забыть дообучение на демо-решениях
+        for m, sh in list_shifts(session):
+            bus.publish(m, sh, ["RESET"])
+        return {"ok": True}
+
     machine_types = {t.value for t in EventType} - {EventType.DECISION}
 
     @app.post("/api/events")
@@ -150,6 +166,9 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
 
         @app.get("/{path:path}", include_in_schema=False)
         def spa(path: str):
+            f = (FRONT_DIST / path).resolve()
+            if path and f.is_file() and FRONT_DIST.resolve() in f.parents:  # favicon и др. файлы сборки
+                return FileResponse(f)
             return FileResponse(FRONT_DIST / "index.html")
 
     return app

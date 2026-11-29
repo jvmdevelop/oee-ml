@@ -1,4 +1,4 @@
-import { DownloadOutlined, PlayCircleFilled, UploadOutlined, UserOutlined } from '@ant-design/icons'
+import { DownloadOutlined, PlayCircleFilled, ReloadOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons'
 import { App as AntApp, Button, Input, Select, Spin, Upload } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type ShiftSummary, type ShiftView, api, primaryChoice } from './api'
@@ -6,6 +6,7 @@ import { ShiftTimeline } from './components/ShiftTimeline'
 import { Summary } from './components/Summary'
 import { StopPanel } from './components/StopPanel'
 import { DoneCard } from './components/DoneCard'
+import { Logo } from './components/Logo'
 
 const key = (s: { machine_id: string; shift_id: string }) => `${s.machine_id}/${s.shift_id}`
 
@@ -20,6 +21,7 @@ export default function App() {
   const [error, setError] = useState<string>()
   const [loading, setLoading] = useState(false)
   const [comment, setComment] = useState('')
+  const [demo, setDemo] = useState(false)  // публичное демо: можно сбросить данные
   const [editing, setEditing] = useState(false)  // правка уже разобранной смены
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -31,6 +33,7 @@ export default function App() {
 
   useEffect(() => {
     loadShifts().catch((e) => setError(String(e)))
+    api.health().then((h) => setDemo(!!h.demo)).catch(() => {})
   }, [loadShifts])
 
   useEffect(() => {
@@ -112,6 +115,17 @@ export default function App() {
     } catch (e) { message.error(String(e)) }
   }
 
+  const resetDemo = async () => {
+    try {
+      await api.demoReset()
+      await loadShifts()
+      const cur = current
+      setCurrent(undefined)
+      setTimeout(() => setCurrent(cur), 0)  // перечитать текущую смену
+      message.success('Демо сброшено: исходные данные смен')
+    } catch (e) { message.error(String(e)) }
+  }
+
   const decide = async (category: string) => {
     if (!view || !stopId || saving) return
     setSaving(true)
@@ -164,7 +178,7 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <div className="logo"><span className="logo-mark">OEE</span></div>
+        <div className="logo"><Logo height={24} /></div>
         <Select style={{ width: 400, maxWidth: '100%' }} value={current} onChange={setCurrent} placeholder="Выберите смену"
           options={shifts.map((s) => ({
             value: key(s),
@@ -186,6 +200,7 @@ export default function App() {
             <Button icon={<UploadOutlined />}>CSV</Button>
           </Upload>
           {sm && <Button icon={<DownloadOutlined />} href={api.exportUrl(sm.machine_id, sm.shift_id)}>Выгрузка для 1С</Button>}
+          {demo && <Button icon={<ReloadOutlined />} onClick={resetDemo} title="Вернуть исходные данные (для проверки жюри)">Сбросить демо</Button>}
           <Button type="primary" icon={<PlayCircleFilled />} onClick={startEmulator}>Эмулятор ТПА</Button>
         </div>
       </header>
@@ -209,7 +224,7 @@ export default function App() {
             </div>
 
             <div className="insight">
-              <div className="insight-title">Почему не выполнили план {view.insight.pending && <Spin size="small" />}</div>
+              <div className="insight-title">{view.output.shortfall > 0 ? "Почему не выполнили план" : "Итог смены"} {view.insight.pending && <Spin size="small" />}</div>
               <div className="insight-text">{view.insight.text}</div>
             </div>
 

@@ -64,3 +64,18 @@ def _import_and_export(client):
     assert len(client.get("/api/shifts").json()) == 10
     csv_text = client.get("/api/shifts/TPA-01/S01/export.csv").text
     assert "S01-D0" in csv_text and "поломка" in csv_text
+
+
+def test_demo_reset(tmp_path, monkeypatch):
+    monkeypatch.setenv("DEMO_MODE", "1")
+    app = create_app(f"sqlite:///{tmp_path}/d.db", CauseAdvisor(llm=LlmExplainer(api_key="")))
+    with TestClient(app) as c:
+        c.post("/api/shifts/TPA-01/S01/stops/S01-D0/decision", json={"category": "иное"})
+        assert c.get("/api/shifts/TPA-01/S01").json()["stops"][0]["confirmed"]
+        assert c.post("/api/demo/reset").json()["ok"]
+        v = c.get("/api/shifts/TPA-01/S01").json()
+        assert not v["stops"][0]["confirmed"] and v["summary"]["open_stops"] == 2
+
+
+def test_demo_reset_disabled_by_default(client):
+    assert client.post("/api/demo/reset").status_code == 404

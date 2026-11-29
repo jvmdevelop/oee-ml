@@ -66,7 +66,8 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  health: () => req<{ ok: boolean; llm: boolean; model: string }>('/api/health'),
+  health: () => req<{ ok: boolean; llm: boolean; model: string; demo: boolean }>('/api/health'),
+  demoReset: () => req<{ ok: boolean }>('/api/demo/reset', { method: 'POST' }),
   shifts: () => req<ShiftSummary[]>('/api/shifts'),
   shift: (m: string, s: string) => req<ShiftView>(`/api/shifts/${m}/${s}`),
   decide: (m: string, s: string, stop: string, body: { category: string; user: string; comment: string }) =>

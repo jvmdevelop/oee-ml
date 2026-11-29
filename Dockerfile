@@ -22,4 +22,5 @@ ENV DATABASE_URL=sqlite:////data/oee.db PLANT_UTC_OFFSET=5
 VOLUME /data
 EXPOSE 8000
 ENV PATH="/app/backend/.venv/bin:$PATH"
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "3"]
+# PORT задаёт хостинг (Render и др.), по умолчанию 8000
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --timeout-graceful-shutdown 3"]
