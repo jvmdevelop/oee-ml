@@ -89,14 +89,6 @@ body {
 .track > div { position: absolute; }
 .ticks { position: relative; height: 20px; margin-top: 6px; font-size: 12px; color: var(--muted); }
 
-/* список остановок */
-.stop-item {
-  display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 10px;
-  border: 1px solid transparent; cursor: pointer; transition: background .15s;
-}
-.stop-item:hover { background: var(--soft); }
-.stop-item.active { background: var(--soft); border-color: var(--border); }
-.stop-time { font-weight: 600; }
 .cat-row { display: grid; grid-template-columns: 120px 1fr 64px; gap: 10px; align-items: center; margin: 8px 0; font-size: 14px; }
 .cat-track { height: 8px; background: var(--soft); border-radius: 999px; overflow: hidden; }
 .cat-track > div { height: 100%; border-radius: 999px; transition: width .4s; }
@@ -146,7 +138,6 @@ kbd {
 .work { overflow: auto; padding: 20px 24px 40px; }
 .work-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .work-head h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; margin: 0 6px 0 0; }
-.work .grid-stops { grid-template-columns: 300px 1fr; margin-top: 12px; }
 .panel-wrap { scroll-margin-top: 12px; min-width: 0; }
 .topbar .ant-select-selector { border-radius: 999px !important; }
 
@@ -154,6 +145,5 @@ kbd {
   .app { display: block; height: auto; }
   .side { border-right: none; border-bottom: 1px solid var(--border); }
   .work { overflow: visible; padding: 16px; }
-  .work .grid-stops { grid-template-columns: 1fr; }
-  .work-head .hint { display: none; }
+    .work-head .hint { display: none; }
 }

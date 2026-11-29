@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { type ShiftSummary, type ShiftView, api, primaryChoice } from './api'
 import { ShiftTimeline } from './components/ShiftTimeline'
 import { Summary } from './components/Summary'
-import { StopList } from './components/StopList'
 import { StopPanel } from './components/StopPanel'
 
 const key = (s: { machine_id: string; shift_id: string }) => `${s.machine_id}/${s.shift_id}`
@@ -202,12 +201,18 @@ export default function App() {
 
             <ShiftTimeline v={view} selected={stopId} onSelect={selectStop} />
 
-            <div className="grid-stops">
-              <StopList v={view} selected={stopId} onSelect={selectStop} />
-              <div ref={panelRef} className="panel-wrap">
-                <StopPanel stop={stop} categories={view.categories} user={user} saving={saving}
-                  comment={comment} onComment={setComment} onDecide={decide} />
-              </div>
+            <div ref={panelRef} className="panel-wrap" style={{ marginTop: 12 }}>
+              {(() => {
+                const i = view.stops.findIndex((x) => x.record_id === stopId)
+                const prev = view.stops[i - 1], next = view.stops[i + 1]
+                return (
+                  <StopPanel stop={stop} categories={view.categories} user={user} saving={saving}
+                    comment={comment} onComment={setComment} onDecide={decide}
+                    position={{ index: Math.max(i, 0), total: view.stops.length }}
+                    onPrev={prev && (() => selectStop(prev.record_id))}
+                    onNext={next && (() => selectStop(next.record_id))} />
+                )
+              })()}
             </div>
           </main>
         </div>

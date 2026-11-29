@@ -1,4 +1,4 @@
-import { CheckOutlined, ExclamationCircleOutlined, ToolOutlined, UserOutlined } from '@ant-design/icons'
+import { CheckCircleFilled, CheckOutlined, ExclamationCircleOutlined, LeftOutlined, RightOutlined, ToolOutlined, UserOutlined } from '@ant-design/icons'
 import { Button, Empty, Input, Spin, Timeline } from 'antd'
 import { CATEGORY_COLOR, type StopOut, conflictChoices, hhmm, num, primaryChoice } from '../api'
 
@@ -10,6 +10,9 @@ interface Props {
   comment: string
   onComment: (v: string) => void
   onDecide: (category: string) => void
+  position: { index: number; total: number }
+  onPrev?: () => void
+  onNext?: () => void
 }
 
 
@@ -27,15 +30,25 @@ const Dot = ({ c }: { c: string }) => <span className="dot" style={{ background:
 
 const Key = ({ k }: { k: string }) => <kbd style={{ marginLeft: 'auto' }}>{k}</kbd>
 
-export function StopPanel({ stop, categories, user, saving, comment, onComment, onDecide }: Props) {
-  if (!stop) return <div className="box"><Empty description="Выберите остановку на ленте или в списке" /></div>
+export function StopPanel({ stop, categories, user, saving, comment, onComment, onDecide, position, onPrev, onNext }: Props) {
+  if (!stop) return <div className="box"><Empty description={position.total ? 'Выберите остановку на ленте' : 'Остановок нет'} /></div>
   const ai = stop.ai
 
   return (
     <div className="box">
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.03em' }} className="num">
           {hhmm(stop.start)}–{hhmm(stop.end)} · {num(stop.minutes)} мин
+        </div>
+        {stop.confirmed
+          ? <span className="kpi-sub" style={{ margin: 0, color: '#389e0d' }}><CheckCircleFilled /> подтверждено</span>
+          : ai.needs_clarification
+            ? <span className="kpi-sub" style={{ margin: 0, color: '#d48806' }}><ExclamationCircleOutlined /> нужно уточнить</span>
+            : <span className="kpi-sub" style={{ margin: 0 }}>ждёт решения</span>}
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span className="kpi-sub num" style={{ margin: 0 }}>{position.index + 1} из {position.total}</span>
+          <Button shape="circle" size="small" icon={<LeftOutlined />} disabled={!onPrev} onClick={onPrev} aria-label="Предыдущая остановка" />
+          <Button shape="circle" size="small" icon={<RightOutlined />} disabled={!onNext} onClick={onNext} aria-label="Следующая остановка" />
         </div>
       </div>
 
