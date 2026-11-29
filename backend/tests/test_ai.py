@@ -103,3 +103,12 @@ def test_llm_runs_in_background_and_notifies():
     s2, _ = adv.suggest(stop)
     assert s2.source == "llm:fake" and s2.explanation.startswith("LLM") and not s2.llm_pending
     assert adv.llm.calls == 1  # из кэша
+
+
+def test_learn_is_instant_and_refits_later():
+    import time
+    c = TextClassifier(refit_delay_s=0.2)
+    c.learn("Пожарная тревога, эвакуация", "иное")
+    assert c.predict("пожарная  тревога, эвакуация").confidence == 1.0  # память по формулировке
+    time.sleep(1.5)  # отложенное переобучение
+    assert c.predict("Пожарная тревога, эвакуация цеха").label == "иное"
