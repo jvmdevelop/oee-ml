@@ -1,4 +1,5 @@
 """FastAPI: точка входа. Запуск: uv run uvicorn app.main:app --reload"""
+import asyncio
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -9,14 +10,16 @@ load_dotenv(Path(__file__).parents[2] / ".env")
 
 from fastapi import Depends, FastAPI, HTTPException, UploadFile  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import Response  # noqa: E402
+from fastapi.responses import Response, StreamingResponse  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.ai.service import CauseAdvisor  # noqa: E402
 from app.api import schemas as s  # noqa: E402
+from app.api.bus import EventBus  # noqa: E402
 from app.api.service import BadCategory, ShiftService, StopNotFound  # noqa: E402
-from app.ingest.csv_loader import PARSERS, import_folder  # noqa: E402
-from app.store.db import make_session_factory  # noqa: E402
+from app.emulator.tpa import DEFAULT_FOLDER, Emulator, build_timeline, live_shift_id  # noqa: E402
+from app.ingest.csv_loader import PARSERS, NewEvent, append, import_folder  # noqa: E402
+from app.store.db import EventType, make_session_factory  # noqa: E402
 from app.store.projection import ShiftNotFound, list_shifts  # noqa: E402
 
 DEMO_DATA = Path(__file__).parents[2] / "data" / "teams" / "basic" / "S01"
@@ -25,6 +28,18 @@ DEMO_DATA = Path(__file__).parents[2] / "data" / "teams" / "basic" / "S01"
 def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, seed_demo: bool = True) -> FastAPI:
     factory = make_session_factory(db_url)
     service = ShiftService(advisor or CauseAdvisor())
+    bus = EventBus()
+    emulators: set[asyncio.Task] = set()
+
+    def ingest(session: Session, events: list[NewEvent], source: str) -> int:
+        """Единая точка записи живых событий: журнал + уведомление экранов."""
+        added = append(session, events, source)
+        by_shift: dict[tuple[str, str], list[str]] = {}
+        for e in events:
+            by_shift.setdefault((e.machine_id, e.shift_id), []).append(str(e.type))
+        for (m, sh), types in by_shift.items():
+            bus.publish(m, sh, types)
+        return added
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -58,7 +73,9 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
     @app.post("/api/shifts/{machine_id}/{shift_id}/stops/{stop_id}/decision", response_model=s.ShiftView)
     def decide(machine_id: str, shift_id: str, stop_id: str, body: s.DecisionIn, session: Session = Depends(db)):
         try:
-            return service.decide(session, machine_id, shift_id, stop_id, body)
+            view = service.decide(session, machine_id, shift_id, stop_id, body)
+            bus.publish(machine_id, shift_id, ["DECISION"])
+            return view
         except BadCategory as e:
             raise HTTPException(422, f"неизвестная категория: {e}")
         except (ShiftNotFound, StopNotFound) as e:
@@ -88,6 +105,39 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
             except (KeyError, ValueError) as e:
                 raise HTTPException(422, f"ошибка формата: {e}")
         return s.ImportResult(added=added, shifts=[f"{m}/{sh}" for m, sh in list_shifts(session)])
+
+    machine_types = {t.value for t in EventType} - {EventType.DECISION}
+
+    @app.post("/api/events")
+    async def events(body: s.EventsIn, session: Session = Depends(db)):
+        """Вход для сбора сигналов со станков (эмулятор, OPC UA/MQTT-шлюз на пилоте)."""
+        bad = {e.type for e in body.events} - machine_types
+        if bad:
+            raise HTTPException(422, f"недопустимые типы: {sorted(bad)}")
+        evs = [NewEvent(e.machine_id, e.shift_id, EventType(e.type), e.ts, e.record_id, e.ts_end, e.payload)
+               for e in body.events]
+        return {"added": ingest(session, evs, body.source)}
+
+    @app.get("/api/stream")
+    async def stream():
+        return StreamingResponse(bus.subscribe(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    @app.post("/api/emulator/start")
+    async def emulator_start(body: s.EmulatorStart):
+        shift = live_shift_id(DEFAULT_FOLDER.name)
+
+        async def sink(batch: list[NewEvent]) -> None:
+            with factory() as session:
+                ingest(session, batch, "emulator")
+
+        timeline = build_timeline(DEFAULT_FOLDER, shift)
+        emu = Emulator(timeline, sink, body.speed)
+        task = asyncio.create_task(emu.run())
+        emulators.add(task)  # держим ссылку, иначе задачу соберёт GC
+        task.add_done_callback(emulators.discard)
+        await asyncio.wait_for(emu.started.wait(), timeout=5)  # смена уже видна в списке
+        return {"machine_id": timeline[0].event.machine_id, "shift_id": shift, "events": len(timeline)}
 
     return app
 

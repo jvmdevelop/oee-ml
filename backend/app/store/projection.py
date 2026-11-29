@@ -23,9 +23,19 @@ def load_shift(session: Session, machine_id: str, shift_id: str) -> ShiftData:
 
     data = ShiftData(plan=ShiftPlan(machine_id, shift_id, start=plan_ev.ts, end=plan_ev.ts_end, **plan_ev.payload))
 
+    # живой поток: открытый интервал (ts_end=None) закрывается событием с тем же record_id
+    closed = {e.source_record_id for e in events if e.type == EventType.STATE and e.ts_end is not None}
+    now = max((t for e in events if e.type not in (EventType.SHIFT_PLAN, EventType.QUALITY)
+               for t in (e.ts, e.ts_end) if t), default=plan_ev.ts)
+    data.now = now
+
     for e in events:
         p = e.payload
         match e.type:
+            case EventType.STATE if e.ts_end is None:
+                rid = p.get("record_id", e.source_record_id)
+                if rid not in closed:
+                    data.states.append(StateInterval(rid, e.ts, max(now, e.ts), p["state"]))
             case EventType.STATE:
                 data.states.append(StateInterval(e.source_record_id, e.ts, e.ts_end, p["state"]))
             case EventType.MESSAGE:

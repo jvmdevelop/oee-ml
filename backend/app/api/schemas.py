@@ -92,6 +92,7 @@ class ShiftSummary(BaseModel):
     shortfall: int
     coverage: float
     open_stops: int  # без решения мастера
+    in_progress: bool = False  # смена идёт (живой поток)
 
 
 class ShiftView(BaseModel):
@@ -115,3 +116,22 @@ class DecisionIn(BaseModel):
 class ImportResult(BaseModel):
     added: int
     shifts: list[str]
+
+
+class EventIn(BaseModel):
+    machine_id: str = Field(max_length=32)
+    shift_id: str = Field(max_length=32)
+    type: str
+    ts: datetime
+    ts_end: datetime | None = None
+    record_id: str = Field(max_length=64)
+    payload: dict = Field(default_factory=dict)
+
+
+class EventsIn(BaseModel):
+    source: str = Field(default="collector", max_length=16)
+    events: list[EventIn] = Field(max_length=5000)
+
+
+class EmulatorStart(BaseModel):
+    speed: float = Field(default=300, gt=0, le=10000)

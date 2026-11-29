@@ -38,6 +38,9 @@ def compute(data: ShiftData) -> OeeResult:
     per_piece = plan.ideal_s_per_piece
 
     planned_s = float(plan.planned_seconds)
+    if data.in_progress and data.now:  # идущая смена: плановое время — только прошедшее
+        elapsed = (data.now - plan.start).total_seconds() - sum(s.seconds for s in data.by_state("BREAK"))
+        planned_s = min(planned_s, max(elapsed, 0.0))
     run_s = sum(s.seconds for s in data.by_state("RUN"))
     stop_s = sum(s.seconds for s in data.by_state("STOP"))
     no_signal_s = sum(s.seconds for s in data.by_state("NO_SIGNAL"))

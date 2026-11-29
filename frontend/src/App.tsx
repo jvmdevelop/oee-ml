@@ -1,6 +1,6 @@
-import { DownloadOutlined, UploadOutlined } from '@ant-design/icons'
+import { DownloadOutlined, PlayCircleOutlined, UploadOutlined } from '@ant-design/icons'
 import { Alert, App as AntApp, Button, Col, Input, Layout, Row, Select, Space, Spin, Tag, Typography, Upload } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { type ShiftSummary, type ShiftView, api, pct } from './api'
 import { Kpis } from './components/Kpis'
 import { Losses } from './components/Losses'
@@ -42,6 +42,55 @@ export default function App() {
     }).catch((e) => setError(String(e)))
   }, [current])
 
+  // живые обновления: сервер сообщает, какая смена изменилась -> перечитываем (не чаще раза в 400 мс)
+  const currentRef = useRef(current)
+  currentRef.current = current
+  useEffect(() => {
+    let es: EventSource | undefined
+    let timer: number | undefined
+    let retry: number | undefined
+    let closed = false
+    const known = new Set<string>()
+
+    const onMessage = (e: MessageEvent) => {
+      const msg = JSON.parse(e.data) as { machine_id: string; shift_id: string }
+      const k = key(msg)
+      if (!known.has(k)) { known.add(k); loadShifts().catch(() => {}) }
+      if (k !== currentRef.current || timer) return
+      timer = window.setTimeout(async () => {
+        timer = undefined
+        const [m, s] = k.split('/')
+        const v = await api.shift(m, s).catch(() => undefined)
+        if (!v || key(v.summary) !== currentRef.current) return
+        setView(v)
+        setStopId((id) => id ?? v.stops[0]?.record_id)
+        setShifts((list) => list.map((x) => (key(x) === k ? v.summary : x)))
+      }, 400)
+    }
+
+    // после HTTP-ошибки EventSource не переподключается сам -> пересоздаём
+    const connect = () => {
+      if (closed) return
+      es = new EventSource('/api/stream')
+      es.onmessage = onMessage
+      es.onopen = () => setError(undefined)
+      es.onerror = () => {
+        if (es?.readyState === EventSource.CLOSED) retry = window.setTimeout(connect, 3000)
+      }
+    }
+    connect()
+    return () => { closed = true; es?.close(); window.clearTimeout(timer); window.clearTimeout(retry) }
+  }, [loadShifts])
+
+  const startEmulator = async () => {
+    try {
+      const r = await api.emulatorStart(300)
+      await loadShifts()
+      setCurrent(key(r))
+      message.info(`Эмулятор ТПА запущен: смена ${r.shift_id}, ${r.events} событий, ×300`)
+    } catch (e) { message.error(String(e)) }
+  }
+
   const decide = async (category: string, comment: string) => {
     if (!view || !stopId) return
     setSaving(true)
@@ -68,7 +117,7 @@ export default function App() {
         <Select style={{ minWidth: 280 }} value={current} onChange={setCurrent}
           options={shifts.map((s) => ({
             value: key(s),
-            label: <span>{s.machine_id} · {s.shift_id} · {s.product} · {s.start.slice(0, 10)} · OEE {pct(s.oee, 0)} {s.open_stops > 0 && <Tag color="orange">{s.open_stops}</Tag>}</span>,
+            label: <span>{s.in_progress && <Tag color="green">LIVE</Tag>}{s.machine_id} · {s.shift_id} · {s.product} · {s.start.slice(0, 10)} · OEE {pct(s.oee, 0)} {s.open_stops > 0 && <Tag color="orange">{s.open_stops}</Tag>}</span>,
           }))} />
         <Space style={{ marginLeft: 'auto' }} wrap>
           {llm !== undefined && <Tag color={llm ? 'green' : 'default'}>{llm ? 'LLM подключена' : 'ИИ офлайн (классификатор)'}</Tag>}
@@ -86,6 +135,7 @@ export default function App() {
             }}>
             <Button icon={<UploadOutlined />}>Загрузить CSV</Button>
           </Upload>
+          <Button icon={<PlayCircleOutlined />} onClick={startEmulator}>Эмулятор ТПА</Button>
           {view && <Button icon={<DownloadOutlined />} href={api.exportUrl(view.summary.machine_id, view.summary.shift_id)}>Выгрузка для 1С</Button>}
         </Space>
       </Layout.Header>
@@ -94,6 +144,10 @@ export default function App() {
         {error && <Alert type="error" message="Нет связи с сервером" description={error} showIcon closable style={{ marginBottom: 12 }} />}
         {!view ? <Spin size="large" style={{ display: 'block', marginTop: 80 }} /> : (
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            {view.summary.in_progress && (
+              <Alert type="success" showIcon message="Смена идёт — данные поступают со станка в реальном времени"
+                description="OEE и потери — за прошедшее плановое время; недовыпуск — от задания на всю смену." />
+            )}
             {view.summary.open_stops > 0 && (
               <Alert type="warning" showIcon message={`Остановок без решения мастера: ${view.summary.open_stops}`} />
             )}

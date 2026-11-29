@@ -77,7 +77,7 @@ class ShiftService:
             summary=s.ShiftSummary(
                 machine_id=p.machine_id, shift_id=p.shift_id, product=p.product,
                 start=_l(p.start), end=_l(p.end), oee=r.oee, shortfall=r.shortfall,
-                coverage=r.coverage, open_stops=sum(not x.confirmed for x in stops),
+                coverage=r.coverage, open_stops=sum(not x.confirmed for x in stops), in_progress=data.in_progress,
             ),
             output=s.Output(
                 target_good=r.target_good, good=r.good, shortfall=r.shortfall,

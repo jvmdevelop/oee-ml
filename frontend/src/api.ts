@@ -10,6 +10,7 @@ export interface ShiftSummary {
   shortfall: number
   coverage: number
   open_stops: number
+  in_progress: boolean
 }
 
 export interface RecordOut { record_id: string; start: string; end: string | null; text: string }
@@ -70,6 +71,10 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+    }),
+  emulatorStart: (speed: number) =>
+    req<{ machine_id: string; shift_id: string; events: number }>('/api/emulator/start', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ speed }),
     }),
   exportUrl: (m: string, s: string) => `/api/shifts/${m}/${s}/export.csv`,
   importCsv: (files: File[]) => {

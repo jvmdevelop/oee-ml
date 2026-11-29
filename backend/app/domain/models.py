@@ -84,6 +84,11 @@ class ShiftData:
     cycles: list[Cycle] = field(default_factory=list)
     quality: Quality | None = None
     decisions: list[Decision] = field(default_factory=list)  # в порядке поступления
+    now: datetime | None = None  # последний момент с данными (для идущей смены)
+
+    @property
+    def in_progress(self) -> bool:
+        return self.quality is None and (self.now is None or self.now < self.plan.end)
 
     def by_state(self, state: str) -> list[StateInterval]:
         return [s for s in self.states if s.state == state]
