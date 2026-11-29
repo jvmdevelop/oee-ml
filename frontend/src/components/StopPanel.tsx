@@ -1,14 +1,6 @@
-import { CheckOutlined, ExclamationCircleOutlined, RobotOutlined, ToolOutlined, UserOutlined } from '@ant-design/icons'
+import { CheckOutlined, ExclamationCircleOutlined, ToolOutlined, UserOutlined } from '@ant-design/icons'
 import { Button, Empty, Input, Spin, Timeline } from 'antd'
 import { CATEGORY_COLOR, type StopOut, conflictChoices, hhmm, num, primaryChoice } from '../api'
-
-const REASON: Record<string, string> = {
-  agree: 'записи согласны',
-  note_refines: 'заметка уточняет',
-  machine_only: 'только станок',
-  conflict: 'противоречие',
-  no_info: 'причина не названа',
-}
 
 interface Props {
   stop?: StopOut
@@ -20,7 +12,6 @@ interface Props {
   onDecide: (category: string) => void
 }
 
-const label = (l: string) => (l === 'неясно' ? 'не называет причину' : `указывает на: ${l}`)
 
 const GENERIC = 'Уточните причину остановки.'
 function clarifyText(stop: StopOut): string {
@@ -46,7 +37,6 @@ export function StopPanel({ stop, categories, user, saving, comment, onComment, 
         <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.03em' }} className="num">
           {hhmm(stop.start)}–{hhmm(stop.end)} · {num(stop.minutes)} мин
         </div>
-        <span className="mono kpi-sub" style={{ marginLeft: 'auto' }}>{stop.record_id}</span>
       </div>
 
       <div style={{ marginTop: 8 }}>
@@ -54,31 +44,24 @@ export function StopPanel({ stop, categories, user, saving, comment, onComment, 
           <div className="record-label"><ToolOutlined /> Станок</div>
           <div>
             {stop.machine.length ? stop.machine.map((m) => <div key={m.record_id} className="quote"><span className="num kpi-sub">{hhmm(m.start)}</span> «{m.text}»</div>) : <i className="kpi-sub">нет сообщения</i>}
-            {ai.machine_label && <div className="kpi-sub">{label(ai.machine_label)}</div>}
           </div>
         </div>
         <div className="record">
           <div className="record-label"><UserOutlined /> Мастер</div>
           <div>
             {stop.master.length ? stop.master.map((n) => <div key={n.record_id} className="quote"><span className="num kpi-sub">{hhmm(n.start)}–{n.end && hhmm(n.end)}</span> «{n.text}»</div>) : <i className="kpi-sub">нет заметки</i>}
-            {ai.master_label && <div className="kpi-sub">{label(ai.master_label)}</div>}
           </div>
         </div>
       </div>
 
       <div className="ai-box">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <RobotOutlined />
           <span className="kpi-sub" style={{ margin: 0 }}>Вероятная причина</span>
           <span className="pill" style={{ padding: '3px 12px', fontWeight: 600 }}><Dot c={ai.category} />{ai.category}</span>
-          <span className="num" style={{ fontWeight: 600 }}>{Math.round(ai.confidence * 100)} %</span>
-          <span className="pill muted" style={{ padding: '2px 10px', fontSize: 12, marginLeft: 'auto' }}>{REASON[ai.reason] ?? ai.reason}</span>
+          <span className="num kpi-sub" style={{ margin: 0 }}>уверенность {Math.round(ai.confidence * 100)} %</span>
+          {ai.llm_pending && <Spin size="small" style={{ marginLeft: 'auto' }} />}
         </div>
         <div style={{ marginTop: 10 }}>{ai.explanation}</div>
-        <div className="kpi-sub mono" style={{ fontSize: 12 }}>
-          {ai.source === 'classifier' ? 'локальный классификатор' : ai.source.replace('llm:', 'LLM · ')}
-          {ai.llm_pending && <span style={{ marginLeft: 10 }}><Spin size="small" /> LLM готовит объяснение…</span>}
-        </div>
       </div>
 
       {ai.needs_clarification && !stop.confirmed && (

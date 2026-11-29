@@ -17,7 +17,6 @@ export default function App() {
   const [view, setView] = useState<ShiftView>()
   const [stopId, setStopId] = useState<string>()
   const [saving, setSaving] = useState(false)
-  const [llm, setLlm] = useState<boolean>()
   const [user, setUser] = useState(() => localStorage.getItem('oee-user') ?? 'Мастер смены')
   const [error, setError] = useState<string>()
   const [loading, setLoading] = useState(false)
@@ -33,7 +32,6 @@ export default function App() {
 
   useEffect(() => {
     loadShifts().catch((e) => setError(String(e)))
-    api.health().then((h) => setLlm(h.llm)).catch(() => setLlm(false))
   }, [loadShifts])
 
   useEffect(() => {
@@ -110,7 +108,7 @@ export default function App() {
       const r = await api.emulatorStart(300)
       await loadShifts()
       setCurrent(key(r))
-      message.info(`Эмулятор ТПА запущен: смена ${r.shift_id}, ${r.events} событий, ×300`)
+      message.info('Эмулятор запущен: смена идёт вживую')
     } catch (e) { message.error(String(e)) }
   }
 
@@ -162,10 +160,6 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="logo"><span className="logo-mark">OEE</span>Разбор смены</div>
-        <nav className="topbar-nav">
-          <span className="active">Смена</span>
-          <span>Raduga KDR · Петропавловск</span>
-        </nav>
         <div className="topbar-right">
           <Input style={{ width: 170, borderRadius: 999 }} value={user} prefix={<UserOutlined style={{ color: '#a3a3a3' }} />}
             onChange={(e) => { setUser(e.target.value); try { localStorage.setItem('oee-user', e.target.value) } catch { /* приватный режим */ } }} />
@@ -174,8 +168,8 @@ export default function App() {
               const files = fileList.map((f) => f.originFileObj).filter(Boolean) as File[]
               if (files.length === 0 || files.length !== fileList.length) return
               try {
-                const r = await api.importCsv(files)
-                message.success(`Загружено событий: ${r.added}`)
+                await api.importCsv(files)
+                message.success('Данные загружены')
                 await loadShifts()
               } catch (e) { message.error(String(e)) }
             }}>
@@ -187,12 +181,6 @@ export default function App() {
       </header>
 
       <section className="hero">
-        {llm !== undefined && (
-          <span className="pill">
-            <span className="dot" style={{ background: llm ? '#22c55e' : '#a3a3a3' }} />
-            {llm ? <>ИИ: <b>классификатор + LLM NVIDIA</b></> : <>ИИ офлайн: <b>локальный классификатор</b></>}
-          </span>
-        )}
         <h1>Почему станок не выполнил план?</h1>
         <div className="hero-picker">
           <Select size="large" style={{ width: '100%' }} value={current} onChange={setCurrent} placeholder="Выберите смену"
@@ -227,7 +215,7 @@ export default function App() {
               <Kpis v={view} />
             </div>
             <div className="section">
-              <div className="section-head"><h2>Куда делись изделия</h2><span className="hint">от теоретического максимума к факту</span></div>
+              <div className="section-head"><h2>Куда делись изделия</h2><span className="hint">из возможных {view.output.theoretical_max.toLocaleString('ru-RU')} шт</span></div>
               <Losses v={view} onStops={goToOpenStops} />
             </div>
             <div className="section">
@@ -236,7 +224,7 @@ export default function App() {
             </div>
             <div className="section" ref={stopsRef} style={{ scrollMarginTop: 70 }}>
               <div className="section-head"><h2>Остановки</h2>
-                <span className="hint">ИИ предлагает — мастер решает · <kbd>↑</kbd><kbd>↓</kbd> выбор · <kbd>Enter</kbd> подтвердить · <kbd>1</kbd>–<kbd>4</kbd> категория</span></div>
+                <span className="hint"><kbd>↑</kbd><kbd>↓</kbd> выбор · <kbd>Enter</kbd> подтвердить · <kbd>1</kbd>–<kbd>4</kbd> категория</span></div>
               <div className="grid-stops">
                 <StopList v={view} selected={stopId} onSelect={selectStop} />
                 <div ref={panelRef} className="sticky-panel">

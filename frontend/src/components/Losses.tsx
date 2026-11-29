@@ -22,7 +22,7 @@ export function Losses({ v, onStops }: { v: ShiftView; onStops?: () => void }) {
       </div>
       <div className="legend">
         {parts.map((p) => <span key={p.label}><i style={{ background: p.color }} />{p.label} {num(p.value)}</span>)}
-        <span style={{ marginLeft: 'auto' }}>максимум {num(v.output.theoretical_max)} шт · минута простоя ≈ {num(max / (v.times.planned_min || 1))} изд.</span>
+        <span style={{ marginLeft: 'auto' }}>минута простоя ≈ {num(max / (v.times.planned_min || 1))} изд.</span>
       </div>
     </div>
   )

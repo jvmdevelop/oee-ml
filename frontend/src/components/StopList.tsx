@@ -16,7 +16,7 @@ export function StopList({ v, selected, onSelect }: { v: ShiftView; selected?: s
           <div style={{ flex: 1 }}>
             <div className="stop-time num">{hhmm(s.start)}–{hhmm(s.end)}</div>
             <div className="kpi-sub" style={{ marginTop: 2 }}>
-              {s.confirmed ? 'подтверждено' : s.ai.needs_clarification ? 'нужно уточнить' : 'подсказка ИИ'}
+              {s.confirmed ? 'подтверждено' : s.ai.needs_clarification ? 'нужно уточнить' : 'ждёт решения'}
             </div>
           </div>
           <span className="pill" style={{ padding: '3px 10px', fontSize: 13 }}>
