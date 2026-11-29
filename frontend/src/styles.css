@@ -122,3 +122,38 @@ kbd {
 @media (min-width: 901px) { .sticky-panel { position: sticky; top: 64px; } }
 .choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .choice-row .ant-btn { height: auto; padding: 10px 12px; display: flex; flex-direction: column; align-items: flex-start; white-space: normal; text-align: left; }
+
+/* ── раскладка: слева итоги, справа разбор ── */
+.app { display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 57px); }
+.side { overflow: auto; border-right: 1px solid var(--border); background: var(--card); padding: 8px 0; }
+.side-block { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.side-block:last-child { border-bottom: none; }
+.side-title { font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: baseline; }
+.stat-row { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; font-size: 15px; }
+.stat-row span { color: var(--muted); }
+.stat-row b { font-size: 18px; font-weight: 600; }
+.stat-row.sm { font-size: 13px; padding: 3px 0; }
+.stat-row.sm b { font-size: 13px; }
+.sq { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; }
+.mini-row { display: grid; grid-template-columns: 96px 1fr 40px; gap: 10px; align-items: center; font-size: 13px; margin-top: 10px; color: var(--muted); }
+.mini-row b { color: var(--text); text-align: right; }
+.mini-track { height: 6px; background: var(--soft); border-radius: 999px; overflow: hidden; }
+.mini-track > div { height: 100%; background: var(--text); border-radius: 999px; }
+.bar-sm { height: 12px; gap: 2px; margin-bottom: 10px; }
+.bar-sm > div { padding: 0; border-radius: 4px; min-width: 3px; }
+.side .cat-row { grid-template-columns: 110px 1fr 48px; font-size: 13px; margin: 6px 0; }
+
+.work { overflow: auto; padding: 20px 24px 40px; }
+.work-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.work-head h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; margin: 0 6px 0 0; }
+.work .grid-stops { grid-template-columns: 300px 1fr; margin-top: 12px; }
+.panel-wrap { scroll-margin-top: 12px; min-width: 0; }
+.topbar .ant-select-selector { border-radius: 999px !important; }
+
+@media (max-width: 1000px) {
+  .app { display: block; height: auto; }
+  .side { border-right: none; border-bottom: 1px solid var(--border); }
+  .work { overflow: visible; padding: 16px; }
+  .work .grid-stops { grid-template-columns: 1fr; }
+  .work-head .hint { display: none; }
+}

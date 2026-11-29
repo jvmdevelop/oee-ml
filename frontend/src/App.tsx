@@ -1,10 +1,9 @@
 import { DownloadOutlined, PlayCircleFilled, UploadOutlined, UserOutlined } from '@ant-design/icons'
 import { App as AntApp, Button, Input, Select, Spin, Upload } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type ShiftSummary, type ShiftView, api, pct, primaryChoice } from './api'
-import { Kpis } from './components/Kpis'
-import { Losses } from './components/Losses'
+import { type ShiftSummary, type ShiftView, api, primaryChoice } from './api'
 import { ShiftTimeline } from './components/ShiftTimeline'
+import { Summary } from './components/Summary'
 import { StopList } from './components/StopList'
 import { StopPanel } from './components/StopPanel'
 
@@ -22,7 +21,6 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [comment, setComment] = useState('')
   const panelRef = useRef<HTMLDivElement>(null)
-  const stopsRef = useRef<HTMLDivElement>(null)
 
   const loadShifts = useCallback(async () => {
     const list = await api.shifts()
@@ -59,8 +57,7 @@ export default function App() {
 
   const goToOpenStops = () => {
     const first = view?.stops.find((x) => !x.confirmed) ?? view?.stops[0]
-    if (first) setStopId(first.record_id)
-    stopsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (first) selectStop(first.record_id)
   }
 
   // живые обновления: сервер сообщает, какая смена изменилась -> перечитываем (не чаще раза в 400 мс)
@@ -159,7 +156,12 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <div className="logo"><span className="logo-mark">OEE</span>Разбор смены</div>
+        <div className="logo"><span className="logo-mark">OEE</span></div>
+        <Select style={{ width: 400, maxWidth: '100%' }} value={current} onChange={setCurrent} placeholder="Выберите смену"
+          options={shifts.map((s) => ({
+            value: key(s),
+            label: <span>{s.in_progress && <b style={{ color: '#16a34a' }}>● LIVE · </b>}{s.machine_id} · {s.shift_id} · {s.product} · {s.start.slice(0, 10)}{s.open_stops > 0 && <span style={{ color: '#d48806' }}> · открыто {s.open_stops}</span>}</span>,
+          }))} />
         <div className="topbar-right">
           <Input style={{ width: 170, borderRadius: 999 }} value={user} prefix={<UserOutlined style={{ color: '#a3a3a3' }} />}
             onChange={(e) => { setUser(e.target.value); try { localStorage.setItem('oee-user', e.target.value) } catch { /* приватный режим */ } }} />
@@ -180,61 +182,36 @@ export default function App() {
         </div>
       </header>
 
-      <section className="hero">
-        <h1>Почему станок не выполнил план?</h1>
-        <div className="hero-picker">
-          <Select size="large" style={{ width: '100%' }} value={current} onChange={setCurrent} placeholder="Выберите смену"
-            options={shifts.map((s) => ({
-              value: key(s),
-              label: <span>{s.in_progress && <b style={{ color: '#16a34a' }}>● LIVE · </b>}{s.machine_id} · {s.shift_id} · {s.product} · {s.start.slice(0, 10)} · OEE {pct(s.oee, 0)}{s.open_stops > 0 && <span style={{ color: '#d48806' }}> · открыто {s.open_stops}</span>}</span>,
-            }))} />
-        </div>
-        {view && (
-          <div className="chips">
-            {view.summary.in_progress && <span className="pill"><span className="dot" style={{ background: '#22c55e' }} />Смена идёт · данные со станка вживую</span>}
-            {view.summary.open_stops > 0
-              ? <button className="pill pill-cta" onClick={goToOpenStops}>
-                  <span className="dot" style={{ background: '#d48806' }} />Разобрать остановки: {view.summary.open_stops} <span aria-hidden>→</span>
-                </button>
-              : view.stops.length > 0 && <span className="pill"><span className="dot" style={{ background: '#22c55e' }} />Смена разобрана ✓</span>}
-            {view.times.coverage < 1 && !view.summary.in_progress && (
-              <span className="pill"><span className="dot" style={{ background: '#a3a3a3' }} />Покрытие данными {pct(view.times.coverage)} · нет связи {Math.round(view.times.no_signal_min)} мин</span>
-            )}
-          </div>
-        )}
-      </section>
+      {error && <div className="notice" style={{ margin: 12, borderColor: '#ffccc7', background: '#fff2f0' }}><b>Нет связи с сервером.</b> {error}</div>}
+      {!view ? <Spin size="large" style={{ display: 'block', marginTop: 80 }} /> : (
+        <div className="app" style={{ opacity: loading ? 0.5 : 1, transition: 'opacity .2s' }}>
+          <Summary v={view} onStops={goToOpenStops} />
 
-      <main className="page">
-        {error && <div className="notice" style={{ borderColor: '#ffccc7', background: '#fff2f0' }}><b>Нет связи с сервером.</b> {error}</div>}
-        {!view ? <Spin size="large" style={{ display: 'block', marginTop: 40 }} /> : (
-          <div style={{ opacity: loading ? 0.5 : 1, transition: 'opacity .2s' }}>
-            <div className="section" style={{ marginTop: 8 }}>
-              <div className="section-head"><h2>Итоги смены</h2>
-                {view.summary.in_progress && <span className="hint">OEE — за прошедшее время; недовыпуск — от задания на смену</span>}</div>
-              <Kpis v={view} />
+          <main className="work">
+            <div className="work-head">
+              <h1>Остановки смены</h1>
+              {view.summary.in_progress && <span className="pill"><span className="dot" style={{ background: '#22c55e' }} />Смена идёт вживую</span>}
+              {view.summary.open_stops > 0
+                ? <button className="pill pill-cta" onClick={goToOpenStops}><span className="dot" style={{ background: '#d48806' }} />Ждут решения: {view.summary.open_stops}</button>
+                : view.stops.length > 0 && <span className="pill"><span className="dot" style={{ background: '#22c55e' }} />Все разобраны ✓</span>}
+              {view.times.coverage < 1 && !view.summary.in_progress && (
+                <span className="pill"><span className="dot" style={{ background: '#a3a3a3' }} />Нет связи {Math.round(view.times.no_signal_min)} мин — данные неполные</span>
+              )}
+              <span className="hint" style={{ marginLeft: 'auto' }}><kbd>↑</kbd><kbd>↓</kbd> выбор · <kbd>Enter</kbd> подтвердить · <kbd>1</kbd>–<kbd>4</kbd> категория</span>
             </div>
-            <div className="section">
-              <div className="section-head"><h2>Куда делись изделия</h2><span className="hint">из возможных {view.output.theoretical_max.toLocaleString('ru-RU')} шт</span></div>
-              <Losses v={view} onStops={goToOpenStops} />
-            </div>
-            <div className="section">
-              <div className="section-head"><h2>Лента смены</h2><span className="hint">клик по остановке — разбор</span></div>
-              <ShiftTimeline v={view} selected={stopId} onSelect={selectStop} />
-            </div>
-            <div className="section" ref={stopsRef} style={{ scrollMarginTop: 70 }}>
-              <div className="section-head"><h2>Остановки</h2>
-                <span className="hint"><kbd>↑</kbd><kbd>↓</kbd> выбор · <kbd>Enter</kbd> подтвердить · <kbd>1</kbd>–<kbd>4</kbd> категория</span></div>
-              <div className="grid-stops">
-                <StopList v={view} selected={stopId} onSelect={selectStop} />
-                <div ref={panelRef} className="sticky-panel">
-                  <StopPanel stop={stop} categories={view.categories} user={user} saving={saving}
-                    comment={comment} onComment={setComment} onDecide={decide} />
-                </div>
+
+            <ShiftTimeline v={view} selected={stopId} onSelect={selectStop} />
+
+            <div className="grid-stops">
+              <StopList v={view} selected={stopId} onSelect={selectStop} />
+              <div ref={panelRef} className="panel-wrap">
+                <StopPanel stop={stop} categories={view.categories} user={user} saving={saving}
+                  comment={comment} onComment={setComment} onDecide={decide} />
               </div>
             </div>
-          </div>
-        )}
-      </main>
+          </main>
+        </div>
+      )}
     </>
   )
 }
