@@ -10,7 +10,8 @@ load_dotenv(Path(__file__).parents[2] / ".env")
 
 from fastapi import Depends, FastAPI, HTTPException, UploadFile  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import Response, StreamingResponse  # noqa: E402
+from fastapi.responses import FileResponse, Response, StreamingResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.ai.service import CauseAdvisor  # noqa: E402
@@ -23,6 +24,7 @@ from app.store.db import EventType, make_session_factory  # noqa: E402
 from app.store.projection import ShiftNotFound, list_shifts  # noqa: E402
 
 DEMO_DATA = Path(__file__).parents[2] / "data" / "teams" / "basic" / "S01"
+FRONT_DIST = Path(__file__).parents[2] / "frontend" / "dist"  # собранный фронт (прод / docker)
 
 
 def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, seed_demo: bool = True) -> FastAPI:
@@ -138,6 +140,13 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
         task.add_done_callback(emulators.discard)
         await asyncio.wait_for(emu.started.wait(), timeout=5)  # смена уже видна в списке
         return {"machine_id": timeline[0].event.machine_id, "shift_id": shift, "events": len(timeline)}
+
+    if FRONT_DIST.exists():  # один процесс отдаёт и API, и интерфейс
+        app.mount("/assets", StaticFiles(directory=FRONT_DIST / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str):
+            return FileResponse(FRONT_DIST / "index.html")
 
     return app
 

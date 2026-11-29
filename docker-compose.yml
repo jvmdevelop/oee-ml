@@ -1,0 +1,14 @@
+services:
+  oee:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env  # NVIDIA_API_KEY; без файла работает офлайн (классификатор)
+        required: false
+    volumes:
+      - oee-data:/data  # база журнала событий переживает перезапуск
+    restart: unless-stopped
+
+volumes:
+  oee-data:
