@@ -200,7 +200,6 @@ export default function App() {
             {view.times.coverage < 1 && !view.summary.in_progress && (
               <span className="pill"><span className="dot" style={{ background: '#a3a3a3' }} />Покрытие данными {pct(view.times.coverage)} · нет связи {Math.round(view.times.no_signal_min)} мин</span>
             )}
-            <span className="pill muted">План {view.times.planned_min.toFixed(0)} мин · работа {view.times.run_min.toFixed(0)} · простой {view.times.stop_min.toFixed(0)}</span>
           </div>
         )}
       </section>
