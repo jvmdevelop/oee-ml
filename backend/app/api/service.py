@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.service import CauseAdvisor
 from app.api import schemas as s
+from app.domain.cycles import slow_series
 from app.domain.insight import PastStop, StopFact, find_repeat, shift_insight
 from app.domain.oee import compute
 from app.domain.stops import CATEGORIES, Stop, match_stops, minutes_by_category
@@ -89,8 +90,9 @@ class ShiftService:
         history, shifts_total = self._machine_history(session, machine_id)
         stops = [self._stop_out(st, (machine_id, shift_id), history, shifts_total) for st in raw_stops]
         p = data.plan
+        slow = slow_series(data)
         ins = shift_insight(r, [StopFact(x.interval.start, x.minutes, o.category) for x, o in zip(raw_stops, stops)],
-                            p.ideal_s_per_piece, lambda t: _l(t).strftime("%H:%M"))
+                            p.ideal_s_per_piece, lambda t: _l(t).strftime("%H:%M"), slow)
 
         return s.ShiftView(
             summary=s.ShiftSummary(
@@ -113,6 +115,8 @@ class ShiftService:
             minutes_by_category=minutes_by_category(raw_stops, {x.record_id: x.category for x in stops}),
             categories=list(CATEGORIES),
             insight=s.InsightOut(text=ins.text, pending=False),  # итог — только код: цифры не должны ошибаться
+            slow=[s.SlowOut(start=_l(x.start), end=_l(x.end), cycles=x.cycles, avg_cycle_s=x.avg_cycle_s,
+                            ideal_cycle_s=x.ideal_cycle_s, lost_pieces=round(x.lost_pieces, 1)) for x in slow],
         )
 
     def summaries(self, session: Session) -> list[s.ShiftSummary]:

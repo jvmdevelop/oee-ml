@@ -176,7 +176,7 @@ losses.forEach(([label, , c]) => {
   s.addText(label, { x: gx + 0.24, y: 4.02, w: 1.9, h: 0.28, fontSize: 12, color: HEX.muted, margin: 0, isTextBox: true });
   gx += 2.0;
 });
-s.addText("Минуты остановки — строго по границам STOP; плановый перерыв не вычитается дважды. Контрольные цифры S01 закреплены в автотестах.",
+s.addText("−160 «медленных» — это 4 серии циклов по 40 с вместо 30: система находит их сама и показывает на ленте. Контрольные цифры S01 — в автотестах CI.",
   { x: 0.5, y: 4.5, w: 9, h: 0.55, fontSize: 13, color: HEX.muted, margin: 0, isTextBox: true });
 s.addNotes("Расчёт полностью детерминированный, ИИ в нём не участвует. Доступность 400 из 450 минут, скорость 90, качество 95 — OEE 76 процентов, ровно как в контрольном примере. Полоса показывает, куда ушли изделия: 200 на остановках, 160 на медленных циклах, 72 брак.");
 
@@ -247,7 +247,7 @@ boxes.forEach(([h, d, x], i) => {
   s.addText(d, { x: x + 0.15, y: 2.3, w: 1.7, h: 0.95, fontSize: 12, color: i === 0 ? "D4D4D4" : HEX.muted, margin: 0, valign: "top", isTextBox: true });
   s.addShape(pres.shapes.LINE, { x: x - 0.22, y: 2.42, w: 0.18, h: 0, line: { color: HEX.muted, width: 1.5, endArrowType: "triangle" }, objectName: "стрелка" });
 });
-const stack = ["FastAPI", "SQLite → Postgres", "React + Ant Design", "scikit-learn", "NVIDIA NIM", "Docker", "31 автотест"];
+const stack = ["FastAPI", "SQLite → Postgres", "React + Ant Design", "scikit-learn", "NVIDIA NIM", "Docker", "36 тестов · CI"];
 let sx = 0.5;
 stack.forEach((t) => {
   const w = 0.22 + t.length * 0.085;
@@ -286,8 +286,8 @@ logo(s, 0.6, 0.55, 0.5);
 s.addText("Мастер понимает, почему не выполнен план — за 2 минуты", { placeholder: "title" });
 const crit = [
   ["Боль", "вывод «почему» + причины остановок"],
-  ["Работает вживую", "S01 + эмулятор, данные идут по SSE"],
-  ["Тех. качество", "журнал событий, 31 тест, Postgres-ready"],
+  ["Работает вживую", "онлайн-демо, эмулятор, медленные циклы"],
+  ["Тех. качество", "журнал событий, 36 тестов в CI, Postgres-ready"],
   ["Пилот", "Docker, импорт CSV, выгрузка в 1С"],
   ["Удобство", "1 экран, Enter / 1–4, без обучения"],
 ];

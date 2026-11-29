@@ -16,6 +16,9 @@ interface Props {
 }
 
 
+// 2 раза, 5 раз
+const times = (n: number) => (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'раза' : 'раз')
+
 const GENERIC = 'Уточните причину остановки.'
 function clarifyText(stop: StopOut): string {
   const { ai } = stop
@@ -78,7 +81,7 @@ export function StopPanel({ stop, categories, user, saving, comment, onComment, 
         {stop.repeat && (
           <div className="repeat">
             <HistoryOutlined />
-            <span>Повторяется: <b>{stop.repeat.category}</b> на этом станке {stop.repeat.count} раз(а) за {stop.repeat.shifts_total} смен
+            <span>Повторяется: <b>{stop.repeat.category}</b> на этом станке {stop.repeat.count} {times(stop.repeat.count)} за {stop.repeat.shifts_total} смен
               ({stop.repeat.shifts.join(', ')}), всего {Math.round(stop.repeat.total_minutes)} мин</span>
           </div>
         )}

@@ -57,6 +57,7 @@ export interface ShiftView {
   minutes_by_category: Record<string, number>
   categories: string[]
   insight: { text: string; pending: boolean }
+  slow: { start: string; end: string; cycles: number; avg_cycle_s: number; ideal_cycle_s: number; lost_pieces: number }[]
 }
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {

@@ -155,3 +155,7 @@ kbd {
 
 .done-row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .done-row:last-child { border-bottom: none; }
+
+.track-slow { position: relative; height: 8px; margin-top: 6px; }
+.track-slow > div { position: absolute; top: 0; bottom: 0; border-radius: 4px; cursor: help;
+  background: repeating-linear-gradient(90deg, #D48806 0 6px, #F0B95A 6px 9px); }

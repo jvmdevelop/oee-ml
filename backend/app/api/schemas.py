@@ -78,6 +78,16 @@ class RepeatOut(BaseModel):
     shifts_total: int
 
 
+class SlowOut(BaseModel):
+    """Серия замедленных циклов."""
+    start: datetime
+    end: datetime
+    cycles: int
+    avg_cycle_s: float
+    ideal_cycle_s: float
+    lost_pieces: float
+
+
 class InsightOut(BaseModel):
     """Итог смены человеческим языком."""
     text: str
@@ -123,6 +133,7 @@ class ShiftView(BaseModel):
     minutes_by_category: dict[str, float]
     categories: list[str]
     insight: InsightOut
+    slow: list[SlowOut] = []
 
 
 class DecisionIn(BaseModel):
