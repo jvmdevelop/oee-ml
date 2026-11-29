@@ -15,6 +15,7 @@ ENV UV_COMPILE_BYTECODE=1
 RUN uv sync --frozen --no-dev
 COPY backend/app ./app
 COPY data/teams/basic /app/data/teams/basic
+COPY data/teams/advanced /app/data/teams/advanced
 COPY --from=web /web/dist /app/frontend/dist
 
 ENV DATABASE_URL=sqlite:////data/oee.db PLANT_UTC_OFFSET=5

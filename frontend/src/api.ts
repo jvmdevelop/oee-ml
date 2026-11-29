@@ -41,6 +41,7 @@ export interface StopOut {
   history: DecisionOut[]
   category: string
   confirmed: boolean
+  repeat: { category: string; count: number; shifts: string[]; total_minutes: number; shifts_total: number } | null
 }
 
 export interface StateOut { record_id: string; start: string; end: string; state: string }
@@ -55,6 +56,7 @@ export interface ShiftView {
   stops: StopOut[]
   minutes_by_category: Record<string, number>
   categories: string[]
+  insight: { text: string; pending: boolean }
 }
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {

@@ -48,7 +48,16 @@ def test_bad_inputs(client):
     assert client.get("/api/shifts/TPA-09/S99").status_code == 404
 
 
-def test_import_and_export(client):
+def test_import_and_export(tmp_path):
+    app = create_app(f"sqlite:///{tmp_path}/i.db", CauseAdvisor(llm=LlmExplainer(api_key="")), seed_demo=False)
+    with TestClient(app) as client:
+        _import_and_export(client)
+
+
+def _import_and_export(client):
+    assert client.get("/api/shifts").json() == []
+    client.post("/api/import", files=[("files", (p.name, p.read_bytes(), "text/csv"))
+                                      for p in (ADV.parent / "basic" / "S01").glob("*.csv")])
     files = [("files", (p.name, p.read_bytes(), "text/csv")) for p in ADV.glob("*.csv")]
     r = client.post("/api/import", files=files).json()
     assert r["added"] > 0 and len(r["shifts"]) == 10

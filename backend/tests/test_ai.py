@@ -83,7 +83,7 @@ class FakeLlm(LlmExplainer):
     def enabled(self) -> bool:
         return True
 
-    def _ask(self, machine_text, master_text, hint):
+    def _ask(self, machine_text, master_text, hint, context=""):
         self.calls += 1
         return parse('{"category": "поломка", "confidence": 0.9, "needs_clarification": false, '
                      '"explanation": "LLM: течь гидравлики.", "question": ""}', "fake")

@@ -23,7 +23,8 @@ from app.ingest.csv_loader import PARSERS, NewEvent, append, import_folder  # no
 from app.store.db import EventType, make_session_factory  # noqa: E402
 from app.store.projection import ShiftNotFound, list_shifts  # noqa: E402
 
-DEMO_DATA = Path(__file__).parents[2] / "data" / "teams" / "basic" / "S01"
+DATA_DIR = Path(__file__).parents[2] / "data" / "teams"
+DEMO_DATA = [DATA_DIR / "basic" / "S01", DATA_DIR / "advanced"]  # S01 + история станков S02–S10
 FRONT_DIST = Path(__file__).parents[2] / "frontend" / "dist"  # собранный фронт (прод / docker)
 
 
@@ -46,9 +47,11 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        if seed_demo and DEMO_DATA.exists():
+        if seed_demo:
             with factory() as db:
-                import_folder(db, DEMO_DATA)  # идемпотентно
+                for folder in DEMO_DATA:
+                    if folder.exists():
+                        import_folder(db, folder)  # идемпотентно
         yield
 
     app = FastAPI(title="OEE ТПА — разбор смены", lifespan=lifespan)

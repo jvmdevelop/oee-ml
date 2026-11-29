@@ -188,7 +188,7 @@ export default function App() {
 
           <main className="work">
             <div className="work-head">
-              <h1>Остановки смены</h1>
+              <h1>Разбор смены</h1>
               {view.summary.in_progress && <span className="pill"><span className="dot" style={{ background: '#22c55e' }} />Смена идёт вживую</span>}
               {view.summary.open_stops > 0
                 ? <button className="pill pill-cta" onClick={goToOpenStops}><span className="dot" style={{ background: '#d48806' }} />Ждут решения: {view.summary.open_stops}</button>
@@ -197,6 +197,11 @@ export default function App() {
                 <span className="pill"><span className="dot" style={{ background: '#a3a3a3' }} />Нет связи {Math.round(view.times.no_signal_min)} мин — данные неполные</span>
               )}
               <span className="hint" style={{ marginLeft: 'auto' }}><kbd>↑</kbd><kbd>↓</kbd> выбор · <kbd>Enter</kbd> подтвердить · <kbd>1</kbd>–<kbd>4</kbd> категория</span>
+            </div>
+
+            <div className="insight">
+              <div className="insight-title">Почему не выполнили план {view.insight.pending && <Spin size="small" />}</div>
+              <div className="insight-text">{view.insight.text}</div>
             </div>
 
             <ShiftTimeline v={view} selected={stopId} onSelect={selectStop} />

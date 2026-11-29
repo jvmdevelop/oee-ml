@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.service import CauseAdvisor
 from app.api import schemas as s
+from app.domain.insight import PastStop, StopFact, find_repeat, shift_insight
 from app.domain.oee import compute
 from app.domain.stops import CATEGORIES, Stop, match_stops, minutes_by_category
 from app.ingest.csv_loader import NewEvent, append
@@ -38,8 +39,19 @@ class ShiftService:
     def __init__(self, advisor: CauseAdvisor):
         self.advisor = advisor
 
-    def _stop_out(self, st: Stop, key: tuple[str, str]) -> s.StopOut:
-        sug, question = self.advisor.suggest(st, notify_key=key)
+    def _machine_history(self, session: Session, machine_id: str) -> tuple[list[PastStop], int]:
+        """Все остановки станка по сменам (категория без LLM). Для повторяемости причин."""
+        shifts = [sh for m, sh in list_shifts(session) if m == machine_id]
+        past = []
+        for sh in shifts:
+            for st in match_stops(load_shift(session, machine_id, sh)):
+                past.append(PastStop(sh, st.record_id, st.interval.start, st.minutes, self.advisor.base_category(st)))
+        return past, len(shifts)
+
+    def _stop_out(self, st: Stop, key: tuple[str, str], history: list[PastStop], shifts_total: int) -> s.StopOut:
+        repeat = find_repeat(self.advisor.base_category(st), history, shifts_total)
+        context = repeat.text if repeat else f"за {shifts_total} смен этого станка такая причина — единственный случай"
+        sug, question = self.advisor.suggest(st, notify_key=key, context=context)
         return s.StopOut(
             record_id=st.record_id,
             start=_l(st.interval.start),
@@ -66,14 +78,20 @@ class ShiftService:
             history=[_decision(d) for d in st.history],
             category=st.decision.category if st.decision else sug.category,
             confirmed=st.decision is not None,
+            repeat=s.RepeatOut(category=repeat.category, count=repeat.count, shifts=repeat.shifts,
+                               total_minutes=repeat.total_minutes, shifts_total=repeat.shifts_total) if repeat else None,
         )
 
     def view(self, session: Session, machine_id: str, shift_id: str) -> s.ShiftView:
         data = load_shift(session, machine_id, shift_id)
         r = compute(data)
         raw_stops = match_stops(data)
-        stops = [self._stop_out(st, (machine_id, shift_id)) for st in raw_stops]
+        history, shifts_total = self._machine_history(session, machine_id)
+        stops = [self._stop_out(st, (machine_id, shift_id), history, shifts_total) for st in raw_stops]
         p = data.plan
+        ins = shift_insight(r, [StopFact(x.interval.start, x.minutes, o.category) for x, o in zip(raw_stops, stops)],
+                            p.ideal_s_per_piece, lambda t: _l(t).strftime("%H:%M"))
+
         return s.ShiftView(
             summary=s.ShiftSummary(
                 machine_id=p.machine_id, shift_id=p.shift_id, product=p.product,
@@ -94,10 +112,21 @@ class ShiftService:
             stops=stops,
             minutes_by_category=minutes_by_category(raw_stops, {x.record_id: x.category for x in stops}),
             categories=list(CATEGORIES),
+            insight=s.InsightOut(text=ins.text, pending=False),  # итог — только код: цифры не должны ошибаться
         )
 
     def summaries(self, session: Session) -> list[s.ShiftSummary]:
-        return [self.view(session, m, sh).summary for m, sh in list_shifts(session)]
+        """Лёгкая сводка для списка смен: без ИИ и истории станка."""
+        out = []
+        for m, sh in list_shifts(session):
+            data = load_shift(session, m, sh)
+            r, p = compute(data), data.plan
+            out.append(s.ShiftSummary(
+                machine_id=m, shift_id=sh, product=p.product, start=_l(p.start), end=_l(p.end), oee=r.oee,
+                shortfall=r.shortfall, coverage=r.coverage, in_progress=data.in_progress,
+                open_stops=sum(st.decision is None for st in match_stops(data)),
+            ))
+        return out
 
     def decide(self, session: Session, machine_id: str, shift_id: str, stop_id: str, d: s.DecisionIn) -> s.ShiftView:
         if d.category not in CATEGORIES:

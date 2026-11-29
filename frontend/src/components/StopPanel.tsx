@@ -1,4 +1,4 @@
-import { CheckCircleFilled, CheckOutlined, ExclamationCircleOutlined, LeftOutlined, RightOutlined, ToolOutlined, UserOutlined } from '@ant-design/icons'
+import { CheckCircleFilled, CheckOutlined, ExclamationCircleOutlined, HistoryOutlined, LeftOutlined, RightOutlined, ToolOutlined, UserOutlined } from '@ant-design/icons'
 import { Button, Empty, Input, Spin, Timeline } from 'antd'
 import { CATEGORY_COLOR, type StopOut, conflictChoices, hhmm, num, primaryChoice } from '../api'
 
@@ -75,6 +75,13 @@ export function StopPanel({ stop, categories, user, saving, comment, onComment, 
           {ai.llm_pending && <Spin size="small" style={{ marginLeft: 'auto' }} />}
         </div>
         <div style={{ marginTop: 10 }}>{ai.explanation}</div>
+        {stop.repeat && (
+          <div className="repeat">
+            <HistoryOutlined />
+            <span>Повторяется: <b>{stop.repeat.category}</b> на этом станке {stop.repeat.count} раз(а) за {stop.repeat.shifts_total} смен
+              ({stop.repeat.shifts.join(', ')}), всего {Math.round(stop.repeat.total_minutes)} мин</span>
+          </div>
+        )}
       </div>
 
       {ai.needs_clarification && !stop.confirmed && (

@@ -5,6 +5,9 @@ import os
 import re
 from dataclasses import dataclass
 from threading import Lock
+from typing import Callable, Hashable, TypeVar
+
+T = TypeVar("T")
 
 from openai import OpenAI
 
@@ -17,11 +20,16 @@ BASE_URL = "https://integrate.api.nvidia.com/v1"
 SYSTEM = (
     "Ты помогаешь мастеру смены разобрать остановку термопластавтомата. "
     f"Категории: {', '.join(CATEGORIES)}. "
-    "Даны сообщение станка и заметка мастера. Заметка мастера обычно уточняет причину. "
+    "Даны сообщение станка, заметка мастера и история этого станка. Заметка мастера обычно уточняет причину. "
     "Если записи противоречат друг другу или причина не названа, needs_clarification=true "
     "и задай мастеру один короткий уточняющий вопрос. "
+    "explanation: 1–2 коротких предложения — что делать мастеру. "
+    "Если в истории станка причина повторяется — начни с этого (например: «3-й раз за 5 смен») и предложи системное действие: "
+    "поломка — заявка механикам / внеплановое ТО узла; ожидание сырья — сообщить снабжению / складу о сбоях подвоза; "
+    "переналадка — сверить с планом переналадок; иное — кому передать вопрос. "
+    "Если случай единственный — короткое действие на сейчас. Не пересказывай записи станка и мастера. "
     'Ответь только JSON: {"category": "...", "confidence": 0..1, "needs_clarification": bool, '
-    '"explanation": "1-2 предложения по-русски", "question": "... или пустая строка"}. '
+    '"explanation": "...", "question": "... или пустая строка"}. '
     f"Поле category — строго одно из значений: {' | '.join(CATEGORIES)}."
 )
 RETRY = f"Поле category недопустимо. Повтори JSON, category строго одно из: {' | '.join(CATEGORIES)}."
@@ -39,47 +47,59 @@ class LlmAnswer:
 
 class LlmExplainer:
     def __init__(self, api_key: str | None = None, model: str | None = None, timeout: float = 20):
-        self.api_key = api_key or os.getenv("NVIDIA_API_KEY", "")
+        self.api_key = os.getenv("NVIDIA_API_KEY", "") if api_key is None else api_key  # "" — LLM выключена
         self.model = model or os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
         self._client = OpenAI(base_url=BASE_URL, api_key=self.api_key, timeout=timeout) if self.api_key else None
-        self._cache: dict[tuple[str, str, str], LlmAnswer] = {}  # одинаковые пары текстов не спрашиваем дважды
+        self._cache: dict[Hashable, object] = {}  # одинаковые запросы не повторяем
         self._lock = Lock()
 
-    def peek(self, *args: str) -> LlmAnswer | None:
+    def peek(self, key: Hashable):
         """Ответ из кэша без запроса."""
-        return self._cache.get(args)
+        return self._cache.get(key)
 
-    def ask(self, *args: str) -> LlmAnswer | None:
-        if (hit := self._cache.get(args)) is not None:
-            return hit
-        ans = self._ask(*args)
+    def run(self, key: Hashable, call: Callable[[], T | None]) -> T | None:
+        if (hit := self._cache.get(key)) is not None:
+            return hit  # type: ignore[return-value]
+        ans = call()
         if ans is not None:  # ошибки не кэшируем: повторим позже
             with self._lock:
-                self._cache[args] = ans
+                self._cache[key] = ans
         return ans
+
+    @staticmethod
+    def stop_key(machine_text: str, master_text: str, hint: str, context: str = "") -> tuple:
+        return ("stop", machine_text, master_text, hint, context)
+
+    def ask(self, machine_text: str, master_text: str, hint: str, context: str = "") -> "LlmAnswer | None":
+        return self.run(self.stop_key(machine_text, master_text, hint, context),
+                        lambda: self._ask(machine_text, master_text, hint, context))
 
     @property
     def enabled(self) -> bool:
         return self._client is not None
 
-    def _ask(self, machine_text: str, master_text: str, hint: str) -> LlmAnswer | None:
+    def _complete(self, messages: list[dict]) -> str:
+        resp = self._client.chat.completions.create(
+            model=self.model,
+            messages=messages,
+            temperature=0,
+            max_tokens=1500,  # запас для рассуждающих моделей
+            extra_body={"chat_template_kwargs": {"enable_thinking": False}},  # короткий ответ без рассуждения
+        )
+        return resp.choices[0].message.content or ""
+
+    def _ask(self, machine_text: str, master_text: str, hint: str, context: str = "") -> LlmAnswer | None:
         if not self._client:
             return None
-        user = f"Сообщение станка: {machine_text or '—'}\nЗаметка мастера: {master_text or '—'}\nПодсказка классификатора: {hint}"
+        user = (f"Сообщение станка: {machine_text or '—'}\nЗаметка мастера: {master_text or '—'}\n"
+                f"История станка: {context or 'нет данных'}\nПодсказка классификатора: {hint}")
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
         try:
             for _ in range(2):  # вторая попытка — если категория вне списка
-                resp = self._client.chat.completions.create(
-                    model=self.model,
-                    messages=messages,
-                    temperature=0,
-                    max_tokens=1500,  # запас для рассуждающих моделей
-                    extra_body={"chat_template_kwargs": {"enable_thinking": False}},  # короткий ответ без рассуждения
-                )
-                text = resp.choices[0].message.content or ""
+                text = self._complete(messages)
                 if ans := parse(text, self.model):
                     return ans
-                log.warning("LLM: ответ не разобран (finish=%s): %.200s", resp.choices[0].finish_reason, text)
+                log.warning("LLM: ответ не разобран: %.200s", text)
                 messages += [{"role": "assistant", "content": text}, {"role": "user", "content": RETRY}]
             return None
         except Exception as e:  # сеть, ключ, формат — работаем без LLM

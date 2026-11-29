@@ -69,6 +69,21 @@ class DecisionOut(BaseModel):
     comment: str
 
 
+class RepeatOut(BaseModel):
+    """Та же причина на этом станке в других сменах."""
+    category: str
+    count: int
+    shifts: list[str]
+    total_minutes: float
+    shifts_total: int
+
+
+class InsightOut(BaseModel):
+    """Итог смены человеческим языком."""
+    text: str
+    pending: bool  # LLM уточняет формулировку
+
+
 class StopOut(BaseModel):
     record_id: str
     start: datetime
@@ -81,6 +96,7 @@ class StopOut(BaseModel):
     history: list[DecisionOut]
     category: str  # итоговая: решение мастера, иначе подсказка ИИ
     confirmed: bool
+    repeat: RepeatOut | None = None
 
 
 class ShiftSummary(BaseModel):
@@ -106,6 +122,7 @@ class ShiftView(BaseModel):
     stops: list[StopOut]
     minutes_by_category: dict[str, float]
     categories: list[str]
+    insight: InsightOut
 
 
 class DecisionIn(BaseModel):

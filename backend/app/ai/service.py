@@ -17,35 +17,41 @@ class CauseAdvisor:
         self.llm = llm or LlmExplainer()
         self.on_ready = on_ready  # LLM ответила -> уведомить экран (SSE)
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="llm")
-        self._pending: set[tuple[str, str, str]] = set()
+        self._pending: set[Hashable] = set()
         self._lock = Lock()
 
-    def _ask_background(self, args: tuple[str, str, str], notify_key: Hashable | None) -> None:
+    def _background(self, key: Hashable, call: Callable[[], object], notify_key: Hashable | None) -> None:
+        """Запрос к LLM в фоне; готово -> on_ready(notify_key) (экран перечитает данные по SSE)."""
         with self._lock:
-            if args in self._pending:
+            if key in self._pending:
                 return
-            self._pending.add(args)
+            self._pending.add(key)
 
         def job():
             try:
-                ans = self.llm.ask(*args)
+                ans = call()
             finally:
                 with self._lock:
-                    self._pending.discard(args)
+                    self._pending.discard(key)
             if ans is not None and self.on_ready and notify_key is not None:
                 self.on_ready(notify_key)
 
         self._pool.submit(job)
 
-    def suggest(self, stop: Stop, notify_key: Hashable | None = None, wait: bool = False) -> tuple[Suggestion, str]:
+    def base_category(self, stop: Stop) -> str:
+        """Категория без LLM: решение мастера, иначе классификатор. Для истории станка."""
+        return stop.decision.category if stop.decision else resolve(self.clf, stop.machine_text, stop.master_text).category
+
+    def suggest(self, stop: Stop, notify_key: Hashable | None = None, wait: bool = False,
+                context: str = "") -> tuple[Suggestion, str]:
         """-> (подсказка, уточняющий вопрос или ''). Без wait не блокирует: LLM считается в фоне."""
         base = resolve(self.clf, stop.machine_text, stop.master_text)
         ans, pending = None, False
         if self.llm.enabled:
-            args = (stop.machine_text, stop.master_text, hint(base))
-            ans = self.llm.ask(*args) if wait else self.llm.peek(*args)
+            args = (stop.machine_text, stop.master_text, hint(base), context)
+            ans = self.llm.ask(*args) if wait else self.llm.peek(self.llm.stop_key(*args))
             if ans is None and not wait:
-                self._ask_background(args, notify_key)
+                self._background(self.llm.stop_key(*args), lambda: self.llm.ask(*args), notify_key)
                 pending = True
         if ans is None:
             question = "Уточните причину остановки." if base.needs_clarification else ""
