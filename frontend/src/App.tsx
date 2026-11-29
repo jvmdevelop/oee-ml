@@ -5,6 +5,7 @@ import { type ShiftSummary, type ShiftView, api, primaryChoice } from './api'
 import { ShiftTimeline } from './components/ShiftTimeline'
 import { Summary } from './components/Summary'
 import { StopPanel } from './components/StopPanel'
+import { DoneCard } from './components/DoneCard'
 
 const key = (s: { machine_id: string; shift_id: string }) => `${s.machine_id}/${s.shift_id}`
 
@@ -19,6 +20,7 @@ export default function App() {
   const [error, setError] = useState<string>()
   const [loading, setLoading] = useState(false)
   const [comment, setComment] = useState('')
+  const [editing, setEditing] = useState(false)  // правка уже разобранной смены
   const panelRef = useRef<HTMLDivElement>(null)
 
   const loadShifts = useCallback(async () => {
@@ -35,6 +37,7 @@ export default function App() {
     if (!current) return
     const [m, s] = current.split('/')
     setLoading(true)  // старый экран остаётся до прихода нового — без мигания
+    setEditing(false)
     api.shift(m, s).then((v) => {
       setView(v)
       setStopId((v.stops.find((x) => !x.confirmed) ?? v.stops[0])?.record_id)
@@ -46,6 +49,7 @@ export default function App() {
   // выбрать остановку и показать панель, если она за краем экрана
   const selectStop = useCallback((id: string) => {
     setStopId(id)
+    setEditing(true)
     requestAnimationFrame(() => {
       const el = panelRef.current
       if (!el) return
@@ -120,7 +124,8 @@ export default function App() {
         message.success(`Сохранено: ${category}. Следующая остановка ${next.start.slice(11, 16)}`)
         setStopId(next.record_id)
       } else {
-        message.success('Смена разобрана ✓ Все остановки подтверждены мастером')
+        setEditing(false)  // всё подтверждено -> финальная карточка
+        message.success('Смена разобрана ✓')
       }
     } catch (e) {
       message.error(String(e))
@@ -130,12 +135,16 @@ export default function App() {
   }
 
   const stop = view?.stops.find((s) => s.record_id === stopId)
+  const done = !!view && view.stops.length > 0 && view.summary.open_stops === 0 && !editing
+  const nextShift = shifts.find((x) => x.open_stops > 0 && key(x) !== current)
 
   // клавиатура: ↑↓ — остановки, Enter — подтвердить, 1–4 — категория
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (!view || !stop || t.closest('input, textarea, .ant-select') || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key === 'Escape' && view.summary.open_stops === 0) { setEditing(false); return }  // назад к итогу
+      if (done && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return  // в финале решения не меняем случайно
       const i = view.stops.findIndex((x) => x.record_id === stop.record_id)
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         const n = view.stops[i + (e.key === 'ArrowDown' ? 1 : -1)]
@@ -196,7 +205,7 @@ export default function App() {
               {view.times.coverage < 1 && !view.summary.in_progress && (
                 <span className="pill"><span className="dot" style={{ background: '#a3a3a3' }} />Нет связи {Math.round(view.times.no_signal_min)} мин — данные неполные</span>
               )}
-              <span className="hint" style={{ marginLeft: 'auto' }}><kbd>↑</kbd><kbd>↓</kbd> выбор · <kbd>Enter</kbd> подтвердить · <kbd>1</kbd>–<kbd>4</kbd> категория</span>
+              {!done && <span className="hint" style={{ marginLeft: 'auto' }}><kbd>↑</kbd><kbd>↓</kbd> выбор · <kbd>Enter</kbd> подтвердить · <kbd>1</kbd>–<kbd>4</kbd> категория</span>}
             </div>
 
             <div className="insight">
@@ -204,10 +213,13 @@ export default function App() {
               <div className="insight-text">{view.insight.text}</div>
             </div>
 
-            <ShiftTimeline v={view} selected={stopId} onSelect={selectStop} />
+            <ShiftTimeline v={view} selected={done ? undefined : stopId} onSelect={selectStop} />
 
             <div ref={panelRef} className="panel-wrap" style={{ marginTop: 12 }}>
-              {(() => {
+              {done ? (
+                <DoneCard v={view} next={nextShift} exportUrl={api.exportUrl(view.summary.machine_id, view.summary.shift_id)}
+                  onEdit={selectStop} onNext={() => nextShift && setCurrent(key(nextShift))} />
+              ) : (() => {
                 const i = view.stops.findIndex((x) => x.record_id === stopId)
                 const prev = view.stops[i - 1], next = view.stops[i + 1]
                 return (

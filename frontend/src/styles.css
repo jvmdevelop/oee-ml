@@ -152,3 +152,6 @@ kbd {
 .insight-title { font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
 .insight-text { font-size: 17px; line-height: 1.5; margin-top: 4px; }
 .repeat { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border-strong); font-size: 14px; color: #ad4e00; }
+
+.done-row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.done-row:last-child { border-bottom: none; }
