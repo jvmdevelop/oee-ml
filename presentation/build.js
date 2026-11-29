@@ -1,7 +1,7 @@
-// Презентация для защиты: node presentation/build.js  ->  presentation/OEE_защита.pptx
+// Презентация для защиты: make slides  ->  presentation/OEE_защита.pptx + docs/OE2_презентация.pdf
 const path = require("path");
 const pptxgen = require("pptxgenjs");
-const { applyTheme } = require(process.env.PPTX_SKILL + "/scripts/apply_theme.js");
+const { applyTheme } = require("./scripts/apply_theme.js");
 
 const OUT = path.join(__dirname, "OEE_защита.pptx");
 const IMG = (f) => path.join(__dirname, "img", f);

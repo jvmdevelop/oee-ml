@@ -1,4 +1,4 @@
-.PHONY: install dev api web test up down reset emulate
+.PHONY: install dev api web test up down reset emulate slides
 
 install:  ## зависимости
 	cd backend && uv sync
@@ -27,3 +27,9 @@ up:  ## пилот: всё в docker на :8000
 
 down:
 	docker compose down
+
+slides:  ## презентация: PPTX + PDF (нужен LibreOffice)
+	cd presentation && npm ci --silent && node build.js
+	soffice --headless --convert-to pdf --outdir presentation presentation/OEE_защита.pptx >/dev/null
+	mv presentation/OEE_защита.pdf docs/OE2_презентация.pdf
+	@echo "-> presentation/OEE_защита.pptx, docs/OE2_презентация.pdf"

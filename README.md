@@ -54,6 +54,7 @@ make install
 make dev                    # API :8000 + интерфейс http://localhost:5173
 make test                   # 40 тестов, вкл. контрольные цифры S01
 make reset                  # чистая база
+make slides                 # презентация: PPTX + PDF (нужен LibreOffice)
 ```
 
 При старте загружаются S01 (`data/teams/basic`) и S02–S10 (`data/teams/advanced`) — данные синтетические, из архива участников. Ключ LLM хранится только в `.env` / секретах хостинга. Без ключа и без сети ИИ работает на локальном классификаторе.
