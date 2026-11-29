@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.service import CauseAdvisor
 from app.api import schemas as s
+from app.domain import analytics
 from app.domain.cycles import slow_series
 from app.domain.insight import PastStop, StopFact, find_repeat, shift_insight
 from app.domain.oee import compute
@@ -46,13 +47,15 @@ class ShiftService:
         past = []
         for sh in shifts:
             for st in match_stops(load_shift(session, machine_id, sh, with_cycles=False)):
-                past.append(PastStop(sh, st.record_id, st.interval.start, st.minutes, self.advisor.base_category(st)))
+                past.append(PastStop(sh, st.record_id, st.interval.start, st.minutes, self.advisor.base_category(st),
+                                     st.machine_text, st.decision is not None))
         return past, len(shifts)
 
     def _stop_out(self, st: Stop, key: tuple[str, str], history: list[PastStop], shifts_total: int) -> s.StopOut:
         repeat = find_repeat(self.advisor.base_category(st), history, shifts_total)
         context = repeat.text if repeat else f"за {shifts_total} смен этого станка такая причина — единственный случай"
-        sug, question = self.advisor.suggest(st, notify_key=key, context=context)
+        past = [(p.machine_text, p.category) for p in history if p.decided and p.record_id != st.record_id]
+        sug, question = self.advisor.suggest(st, notify_key=key, context=context, past=past)
         return s.StopOut(
             record_id=st.record_id,
             start=_l(st.interval.start),
@@ -74,6 +77,10 @@ class ShiftService:
                 llm_pending=sug.llm_pending,
                 machine_label=sug.machine.label if sug.machine else None,
                 master_label=sug.master.label if sug.master else None,
+                hypothesis=s.HypothesisOut(
+                    category=sug.hypothesis.category, alternative=sug.hypothesis.alternative,
+                    evidence=[s.EvidenceOut(text=e.text, supports=e.supports) for e in sug.hypothesis.evidence],
+                ) if sug.hypothesis else None,
             ),
             decision=_decision(st.decision) if st.decision else None,
             history=[_decision(d) for d in st.history],
@@ -131,6 +138,30 @@ class ShiftService:
                 open_stops=sum(st.decision is None for st in match_stops(data)),
             ))
         return out
+
+    def analytics(self, session: Session) -> s.AnalyticsOut:
+        """Все смены: OEE станков, Парето потерь; деньги — по ценам из PIECE_PRICES (нет цены -> только штуки)."""
+        facts = []
+        for m, sh in list_shifts(session):
+            data = load_shift(session, m, sh)
+            if data.in_progress:
+                continue  # идущая смена исказит итоги
+            stops = match_stops(data)
+            facts.append(analytics.ShiftFacts(
+                m, sh, data.plan.product, data.plan.start, compute(data), data.plan.ideal_s_per_piece,
+                minutes_by_category(stops, {st.record_id: self.advisor.base_category(st) for st in stops}),
+            ))
+        a = analytics.build(facts, analytics.parse_prices(os.getenv("PIECE_PRICES", "")), os.getenv("CURRENCY", "₸"))
+        return s.AnalyticsOut(
+            shifts=a.shifts, lost_pieces=a.lost_pieces, money=a.money, currency=a.currency,
+            missing_prices=a.missing_prices,
+            machines=[s.MachineOut(
+                machine_id=x.machine_id, oee=x.oee, lost_pieces=x.lost_pieces, shortfall=x.shortfall,
+                shifts=[s.ShiftPointOut(shift_id=p.shift_id, start=_l(p.start), oee=p.oee, good=p.good,
+                                        target_good=p.target_good) for p in x.shifts],
+            ) for x in a.machines],
+            pareto=[s.CauseOut(name=c.name, pieces=c.pieces, minutes=c.minutes, money=c.money) for c in a.pareto],
+        )
 
     def decide(self, session: Session, machine_id: str, shift_id: str, stop_id: str, d: s.DecisionIn) -> s.ShiftView:
         if d.category not in CATEGORIES:

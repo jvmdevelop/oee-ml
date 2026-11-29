@@ -11,7 +11,6 @@ T = TypeVar("T")
 
 from openai import OpenAI
 
-from app.ai.resolver import Suggestion
 from app.domain.stops import CATEGORIES
 
 log = logging.getLogger(__name__)
@@ -28,6 +27,8 @@ SYSTEM = (
     "поломка — заявка механикам / внеплановое ТО узла; ожидание сырья — сообщить снабжению / складу о сбоях подвоза; "
     "переналадка — сверить с планом переналадок; иное — кому передать вопрос. "
     "Если случай единственный — короткое действие на сейчас. Не пересказывай записи станка и мастера. "
+    "Если дано противоречие с гипотезой и доводами — в explanation опиши вероятную цепочку событий "
+    "(что было причиной, что следствием) и что проверить мастеру; спорь с гипотезой только опираясь на доводы. "
     'Ответь только JSON: {"category": "...", "confidence": 0..1, "needs_clarification": bool, '
     '"explanation": "...", "question": "... или пустая строка"}. '
     f"Поле category — строго одно из значений: {' | '.join(CATEGORIES)}."
@@ -67,12 +68,13 @@ class LlmExplainer:
         return ans
 
     @staticmethod
-    def stop_key(machine_text: str, master_text: str, hint: str, context: str = "") -> tuple:
-        return ("stop", machine_text, master_text, hint, context)
+    def stop_key(machine_text: str, master_text: str, context: str = "") -> tuple:
+        return ("stop", machine_text, master_text, context)
 
-    def ask(self, machine_text: str, master_text: str, hint: str, context: str = "") -> "LlmAnswer | None":
-        return self.run(self.stop_key(machine_text, master_text, hint, context),
-                        lambda: self._ask(machine_text, master_text, hint, context))
+    def ask(self, machine_text: str, master_text: str, context: str = "") -> "LlmAnswer | None":
+        """Независимое мнение: ответ классификатора в запрос не передаётся."""
+        return self.run(self.stop_key(machine_text, master_text, context),
+                        lambda: self._ask(machine_text, master_text, context))
 
     @property
     def enabled(self) -> bool:
@@ -88,11 +90,11 @@ class LlmExplainer:
         )
         return resp.choices[0].message.content or ""
 
-    def _ask(self, machine_text: str, master_text: str, hint: str, context: str = "") -> LlmAnswer | None:
+    def _ask(self, machine_text: str, master_text: str, context: str = "") -> LlmAnswer | None:
         if not self._client:
             return None
         user = (f"Сообщение станка: {machine_text or '—'}\nЗаметка мастера: {master_text or '—'}\n"
-                f"История станка: {context or 'нет данных'}\nПодсказка классификатора: {hint}")
+                f"История станка: {context or 'нет данных'}")
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
         try:
             for _ in range(2):  # вторая попытка — если категория вне списка
@@ -127,6 +129,3 @@ def parse(text: str, model: str) -> LlmAnswer | None:
         model=model,
     )
 
-
-def hint(s: Suggestion) -> str:
-    return f"{s.category}, причина={s.reason}"

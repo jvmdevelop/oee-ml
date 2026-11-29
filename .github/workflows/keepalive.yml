@@ -1,0 +1,16 @@
+# Публичное демо на бесплатном Render засыпает после 15 мин без запросов (холодный старт ~50 с).
+# Пинг каждые 10 мин держит его тёплым. GitHub может задерживать cron на несколько минут.
+name: keepalive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: ping demo
+        run: curl -fsS --retry 3 --retry-delay 20 --max-time 90 https://oe2-oee.onrender.com/api/health

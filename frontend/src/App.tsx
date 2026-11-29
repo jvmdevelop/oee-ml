@@ -1,5 +1,5 @@
 import { DownloadOutlined, PlayCircleFilled, ReloadOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons'
-import { App as AntApp, Button, Input, Select, Spin, Upload } from 'antd'
+import { App as AntApp, Button, Input, Segmented, Select, Spin, Upload } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type ShiftSummary, type ShiftView, api, primaryChoice } from './api'
 import { ShiftTimeline } from './components/ShiftTimeline'
@@ -7,6 +7,7 @@ import { Summary } from './components/Summary'
 import { StopPanel } from './components/StopPanel'
 import { DoneCard } from './components/DoneCard'
 import { Logo } from './components/Logo'
+import { Machines } from './components/Machines'
 
 const key = (s: { machine_id: string; shift_id: string }) => `${s.machine_id}/${s.shift_id}`
 
@@ -23,6 +24,7 @@ export default function App() {
   const [comment, setComment] = useState('')
   const [demo, setDemo] = useState(false)  // публичное демо: можно сбросить данные
   const [editing, setEditing] = useState(false)  // правка уже разобранной смены
+  const [mode, setMode] = useState<'shift' | 'machines'>('shift')  // разбор смены | аналитика станков
   const panelRef = useRef<HTMLDivElement>(null)
 
   const loadShifts = useCallback(async () => {
@@ -179,11 +181,13 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="logo"><Logo height={24} /></div>
-        <Select style={{ width: 400, maxWidth: '100%' }} value={current} onChange={setCurrent} placeholder="Выберите смену"
+        <Segmented value={mode} onChange={(v) => setMode(v as 'shift' | 'machines')}
+          options={[{ value: 'shift', label: 'Разбор смены' }, { value: 'machines', label: 'Станки' }]} />
+        {mode === 'shift' && <Select style={{ width: 400, maxWidth: '100%' }} value={current} onChange={setCurrent} placeholder="Выберите смену"
           options={shifts.map((s) => ({
             value: key(s),
             label: <span>{s.in_progress && <b style={{ color: '#16a34a' }}>● LIVE · </b>}{s.machine_id} · {s.shift_id} · {s.product} · {s.start.slice(0, 10)}{s.open_stops > 0 && <span style={{ color: '#d48806' }}> · открыто {s.open_stops}</span>}</span>,
-          }))} />
+          }))} />}
         <div className="topbar-right">
           <Input style={{ width: 170, borderRadius: 999 }} value={user} prefix={<UserOutlined style={{ color: '#a3a3a3' }} />}
             onChange={(e) => { setUser(e.target.value); try { localStorage.setItem('oee-user', e.target.value) } catch { /* приватный режим */ } }} />
@@ -199,14 +203,14 @@ export default function App() {
             }}>
             <Button icon={<UploadOutlined />}>CSV</Button>
           </Upload>
-          {sm && <Button icon={<DownloadOutlined />} href={api.exportUrl(sm.machine_id, sm.shift_id)}>Выгрузка для 1С</Button>}
+          {sm && mode === 'shift' && <Button icon={<DownloadOutlined />} href={api.exportUrl(sm.machine_id, sm.shift_id)}>Выгрузка для 1С</Button>}
           {demo && <Button icon={<ReloadOutlined />} onClick={resetDemo} title="Вернуть исходные данные (для проверки жюри)">Сбросить демо</Button>}
           <Button type="primary" icon={<PlayCircleFilled />} onClick={startEmulator}>Эмулятор ТПА</Button>
         </div>
       </header>
 
       {error && <div className="notice" style={{ margin: 12, borderColor: '#ffccc7', background: '#fff2f0' }}><b>Нет связи с сервером.</b> {error}</div>}
-      {!view ? <Spin size="large" style={{ display: 'block', marginTop: 80 }} /> : (
+      {mode === 'machines' ? <Machines onOpen={(m, s) => { setCurrent(`${m}/${s}`); setMode('shift') }} /> : !view ? <Spin size="large" style={{ display: 'block', marginTop: 80 }} /> : (
         <div className="app" style={{ opacity: loading ? 0.5 : 1, transition: 'opacity .2s' }}>
           <Summary v={view} onStops={goToOpenStops} />
 

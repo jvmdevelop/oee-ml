@@ -90,7 +90,21 @@ export function StopPanel({ stop, categories, user, saving, comment, onComment, 
       {ai.needs_clarification && !stop.confirmed && (
         <div className="notice" style={{ marginTop: 12, borderColor: '#ffd591', background: '#fffbf0' }}>
           <ExclamationCircleOutlined style={{ color: '#d48806', marginTop: 3 }} />
-          <div><b>Нужно уточнить причину.</b> {clarifyText(stop)}</div>
+          <div>
+            <b>Нужно уточнить причину.</b> {clarifyText(stop)}
+            {ai.hypothesis && (
+              <div style={{ marginTop: 8 }}>
+                Гипотеза: <b>{ai.hypothesis.category}</b>
+                <ul className="evidence">
+                  {ai.hypothesis.evidence.map((e) => (
+                    <li key={e.text} className={e.supports === ai.hypothesis!.category ? 'pro' : 'con'}>
+                      <span aria-hidden>{e.supports === ai.hypothesis!.category ? '+' : '−'}</span> {e.text}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -113,7 +127,7 @@ export function StopPanel({ stop, categories, user, saving, comment, onComment, 
             )}
             {choices.length > 0 && (
               <>
-                <div className="kpi-sub" style={{ marginTop: 10 }}>Записи расходятся — выберите, кому верить:</div>
+                <div className="kpi-sub" style={{ marginTop: 10 }}>{primary ? 'Если гипотеза неверна:' : 'Записи расходятся — выберите, кому верить:'}</div>
                 <div className="choice-row">
                   {choices.map((c) => (
                     <Button key={c.label} size="large" disabled={saving} onClick={() => onDecide(c.category)}

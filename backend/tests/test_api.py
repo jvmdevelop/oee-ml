@@ -79,3 +79,27 @@ def test_demo_reset(tmp_path, monkeypatch):
 
 def test_demo_reset_disabled_by_default(client):
     assert client.post("/api/demo/reset").status_code == 404
+
+
+def test_conflict_has_hypothesis(client):
+    """S04 13:38: станок — защита гидронасоса, мастер — ожидание материала -> гипотеза с доводами."""
+    st = next(x for x in client.get("/api/shifts/TPA-02/S04").json()["stops"] if x["record_id"] == "S04-D2")
+    ai = st["ai"]
+    assert ai["reason"] == "conflict" and ai["needs_clarification"]
+    assert ai["hypothesis"]["category"] == "ожидание сырья" == ai["category"]
+    assert ai["hypothesis"]["alternative"] == "поломка"
+    assert len(ai["hypothesis"]["evidence"]) >= 3
+    ok = next(x for x in client.get("/api/shifts/TPA-01/S01").json()["stops"])
+    assert ok["ai"]["hypothesis"] is None
+
+
+def test_events_require_token(tmp_path, monkeypatch):
+    monkeypatch.setenv("INGEST_TOKEN", "s3cret")
+    app = create_app(f"sqlite:///{tmp_path}/tok.db", CauseAdvisor(llm=LlmExplainer(api_key="")), seed_demo=False)
+    body = {"source": "opcua", "events": [{"machine_id": "TPA-09", "shift_id": "X1", "type": "STATE",
+            "ts": "2026-12-07T09:40:00+05:00", "ts_end": "2026-12-07T10:10:00+05:00",
+            "record_id": "X1-ST-1", "payload": {"state": "STOP"}}]}
+    with TestClient(app) as c:
+        assert c.post("/api/events", json=body).status_code == 401
+        assert c.post("/api/events", json=body, headers={"Authorization": "Bearer wrong"}).status_code == 401
+        assert c.post("/api/events", json=body, headers={"Authorization": "Bearer s3cret"}).status_code == 200

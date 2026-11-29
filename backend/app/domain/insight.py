@@ -13,6 +13,8 @@ class PastStop:
     start: datetime
     minutes: float
     category: str
+    machine_text: str = ""
+    decided: bool = False  # категория подтверждена мастером
 
 
 @dataclass(frozen=True)

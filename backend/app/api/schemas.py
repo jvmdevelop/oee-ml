@@ -49,6 +49,18 @@ class RecordOut(BaseModel):
     text: str
 
 
+class EvidenceOut(BaseModel):
+    text: str
+    supports: str  # категория, за которую довод
+
+
+class HypothesisOut(BaseModel):
+    """Противоречие станка и мастера: гипотеза кода + доводы."""
+    category: str
+    alternative: str
+    evidence: list[EvidenceOut]
+
+
 class AiOut(BaseModel):
     category: str
     confidence: float
@@ -60,6 +72,7 @@ class AiOut(BaseModel):
     llm_pending: bool = False
     machine_label: str | None
     master_label: str | None
+    hypothesis: HypothesisOut | None = None
 
 
 class DecisionOut(BaseModel):
@@ -164,3 +177,37 @@ class EventsIn(BaseModel):
 
 class EmulatorStart(BaseModel):
     speed: float = Field(default=300, gt=0, le=10000)
+
+
+class ShiftPointOut(BaseModel):
+    shift_id: str
+    start: datetime
+    oee: float
+    good: int
+    target_good: int
+
+
+class MachineOut(BaseModel):
+    machine_id: str
+    oee: float
+    lost_pieces: float
+    shortfall: int
+    shifts: list[ShiftPointOut]
+
+
+class CauseOut(BaseModel):
+    name: str
+    pieces: float
+    minutes: float | None
+    money: float | None
+
+
+class AnalyticsOut(BaseModel):
+    """Все смены: станки и Парето потерь. money = None, если цены изделий не заданы (PIECE_PRICES)."""
+    shifts: int
+    machines: list[MachineOut]
+    pareto: list[CauseOut]
+    lost_pieces: float
+    money: float | None
+    currency: str
+    missing_prices: list[str]

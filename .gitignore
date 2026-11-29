@@ -5,6 +5,9 @@ __pycache__/
 node_modules/
 dist/
 data/KDR_OEE_Jury.zip
+# архивы и PDF кейса: распакованные данные уже в data/teams
+data/*.zip
+Кейс 2 - OEE.pdf
 data/jury/
 
 # личные файлы работы с ИИ

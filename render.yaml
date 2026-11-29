@@ -16,3 +16,5 @@ services:
         value: nvidia/nemotron-3.5-lightning-30b-a3b
       - key: NVIDIA_API_KEY   # секрет: вводится в панели Render, не в репозитории
         sync: false
+      - key: INGEST_TOKEN     # вход сигналов станков; встроенный эмулятор работает без него
+        generateValue: true

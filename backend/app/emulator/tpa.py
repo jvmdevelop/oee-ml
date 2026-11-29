@@ -4,6 +4,7 @@ CLI:  uv run python -m app.emulator.tpa --speed 300 [--url http://127.0.0.1:8000
 """
 import argparse
 import asyncio
+import os
 import time
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -87,10 +88,12 @@ def main() -> None:
     ap.add_argument("--url", default="http://127.0.0.1:8000")
     ap.add_argument("--folder", type=Path, default=DEFAULT_FOLDER)
     ap.add_argument("--speed", type=float, default=300, help="ускорение (300 = смена 8 ч за ~1,6 мин)")
+    ap.add_argument("--token", default=os.getenv("INGEST_TOKEN", ""), help="токен входа сигналов (INGEST_TOKEN)")
     args = ap.parse_args()
 
     shift = live_shift_id(args.folder.name)
-    client = httpx.AsyncClient(base_url=args.url, timeout=10)
+    headers = {"Authorization": f"Bearer {args.token}"} if args.token else {}
+    client = httpx.AsyncClient(base_url=args.url, timeout=10, headers=headers)
 
     async def http_sink(batch: list[NewEvent]) -> None:
         r = await client.post("/api/events", json={"source": "emulator", "events": [to_json(e) for e in batch]})

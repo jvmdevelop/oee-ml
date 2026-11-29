@@ -1,6 +1,7 @@
 """FastAPI: точка входа. Запуск: uv run uvicorn app.main:app --reload"""
 import asyncio
 import os
+import secrets
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -9,7 +10,7 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parents[2] / ".env")
 
-from fastapi import Depends, FastAPI, HTTPException, UploadFile  # noqa: E402
+from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, Response, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
@@ -34,6 +35,7 @@ FRONT_DIST = Path(__file__).parents[2] / "frontend" / "dist"  # собранны
 def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, seed_demo: bool = True) -> FastAPI:
     factory = make_session_factory(db_url)
     demo_mode = os.getenv("DEMO_MODE") == "1"
+    ingest_token = os.getenv("INGEST_TOKEN", "")  # пусто -> вход сигналов открыт (разработка)
     service = ShiftService(advisor or CauseAdvisor())
     bus = EventBus()
     service.advisor.on_ready = lambda key: bus.publish(*key, ["AI"])  # объяснение LLM готово
@@ -72,6 +74,10 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
     @app.get("/api/shifts", response_model=list[s.ShiftSummary])
     def shifts(session: Session = Depends(db)):
         return service.summaries(session)
+
+    @app.get("/api/analytics", response_model=s.AnalyticsOut)
+    def analytics_view(session: Session = Depends(db)):
+        return service.analytics(session)
 
     @app.get("/api/shifts/{machine_id}/{shift_id}", response_model=s.ShiftView)
     def shift(machine_id: str, shift_id: str, session: Session = Depends(db)):
@@ -130,7 +136,12 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
 
     machine_types = {t.value for t in EventType} - {EventType.DECISION}
 
-    @app.post("/api/events")
+    def require_token(authorization: str = Header(default="")):
+        """Вход сигналов станков: `Authorization: Bearer <INGEST_TOKEN>`."""
+        if ingest_token and not secrets.compare_digest(authorization, f"Bearer {ingest_token}"):
+            raise HTTPException(401, "нужен токен: Authorization: Bearer <INGEST_TOKEN>")
+
+    @app.post("/api/events", dependencies=[Depends(require_token)])
     async def events(body: s.EventsIn, session: Session = Depends(db)):
         """Вход для сбора сигналов со станков (эмулятор, OPC UA/MQTT-шлюз на пилоте)."""
         bad = {e.type for e in body.events} - machine_types

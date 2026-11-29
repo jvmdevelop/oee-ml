@@ -5,9 +5,10 @@
 from dataclasses import dataclass
 
 from app.ai.classifier import Prediction, TextClassifier
+from app.ai.hypothesis import Hypothesis
 from app.ai.seed import UNCLEAR
 
-MIN_CONFIDENCE = 0.45
+MIN_CONFIDENCE = 0.35  # 5 классов: случайно = 0,2
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,7 @@ class Suggestion:
     explanation: str = ""
     source: str = "classifier"  # classifier | llm
     llm_pending: bool = False  # LLM считает в фоне
+    hypothesis: Hypothesis | None = None  # при противоречии: гипотеза + доводы
 
 
 def _informative(p: Prediction | None) -> bool:

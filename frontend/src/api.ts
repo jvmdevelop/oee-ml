@@ -27,6 +27,14 @@ export interface AiOut {
   llm_pending: boolean
   machine_label: string | null
   master_label: string | null
+  hypothesis: Hypothesis | null
+}
+
+// противоречие станка и мастера: гипотеза кода + доводы
+export interface Hypothesis {
+  category: string
+  alternative: string
+  evidence: { text: string; supports: string }[]
 }
 
 export interface StopOut {
@@ -60,6 +68,18 @@ export interface ShiftView {
   slow: { start: string; end: string; cycles: number; avg_cycle_s: number; ideal_cycle_s: number; lost_pieces: number }[]
 }
 
+// все смены: станки и Парето потерь; money = null, если цены изделий не заданы
+export interface Analytics {
+  shifts: number
+  lost_pieces: number
+  money: number | null
+  currency: string
+  missing_prices: string[]
+  machines: { machine_id: string; oee: number; lost_pieces: number; shortfall: number
+    shifts: { shift_id: string; start: string; oee: number; good: number; target_good: number }[] }[]
+  pareto: { name: string; pieces: number; minutes: number | null; money: number | null }[]
+}
+
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init)
   if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? r.statusText)
@@ -70,6 +90,7 @@ export const api = {
   health: () => req<{ ok: boolean; llm: boolean; model: string; demo: boolean }>('/api/health'),
   demoReset: () => req<{ ok: boolean }>('/api/demo/reset', { method: 'POST' }),
   shifts: () => req<ShiftSummary[]>('/api/shifts'),
+  analytics: () => req<Analytics>('/api/analytics'),
   shift: (m: string, s: string) => req<ShiftView>(`/api/shifts/${m}/${s}`),
   decide: (m: string, s: string, stop: string, body: { category: string; user: string; comment: string }) =>
     req<ShiftView>(`/api/shifts/${m}/${s}/stops/${stop}/decision`, {
@@ -104,13 +125,16 @@ export const CATEGORY_COLOR: Record<string, string> = {
 
 // что предложить мастеру основной кнопкой: при противоречии / без причины — ничего (выбор за мастером)
 export function primaryChoice(stop: StopOut): string | null {
-  if (stop.ai.reason === 'conflict' || stop.ai.reason === 'no_info') return null
+  if (stop.ai.reason === 'conflict') return stop.ai.hypothesis?.category ?? null
+  if (stop.ai.reason === 'no_info') return null
   return stop.ai.category
 }
 
 // варианты при противоречии: что говорит станок и что мастер
 export function conflictChoices(stop: StopOut): { label: string; category: string }[] {
   if (stop.ai.reason !== 'conflict') return []
+  const h = stop.ai.hypothesis
+  if (h) return [{ label: h.alternative === stop.ai.machine_label ? 'По станку' : 'По мастеру', category: h.alternative }]
   const out = []
   if (stop.ai.machine_label) out.push({ label: 'По станку', category: stop.ai.machine_label })
   if (stop.ai.master_label && stop.ai.master_label !== stop.ai.machine_label) out.push({ label: 'По мастеру', category: stop.ai.master_label })

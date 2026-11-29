@@ -185,7 +185,7 @@ s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Как работае�
 s.addText("ИИ: причина, противоречия, повторы", { placeholder: "title" });
 const ai = [
   ["Классификатор", "TF-IDF + логистическая регрессия: офлайн, мгновенно, дообучается на каждом решении мастера"],
-  ["Правила сведения", "заметка мастера уточняет; станок и мастер расходятся → «уточните», LLM это не снимет"],
+  ["Правила и доводы", "станок и мастер расходятся → код собирает доводы и даёт гипотезу; мастер подтверждает"],
   ["LLM NVIDIA", "nemotron-3.5: рекомендация с историей станка — «3-й раз за 5 смен → заявка механикам»"],
 ];
 ai.forEach(([h, d], i) => {
@@ -194,17 +194,17 @@ ai.forEach(([h, d], i) => {
   s.addText(h, { x: 1.05, y: y - 0.04, w: 3.3, h: 0.36, fontSize: 15, bold: true, color: HEX.ink, margin: 0, valign: "middle", isTextBox: true });
   s.addText(d, { x: 1.05, y: y + 0.32, w: 3.3, h: 0.66, fontSize: 12, color: HEX.muted, margin: 0, valign: "top", isTextBox: true });
 });
-s.addImage({ path: IMG("conflict.jpg"), x: 4.7, y: 1.2, w: 4.8, h: 1.81, altText: "Противоречие: станок — поломка, мастер — ожидание сырья; выбор мастера", objectName: "скриншот противоречия" });
-s.addShape(pres.shapes.RECTANGLE, { x: 4.7, y: 1.2, w: 4.8, h: 1.81, fill: { type: "none" }, line: { color: HEX.line, width: 1 }, objectName: "рамка" });
-s.addText("«Сработала защита гидронасоса» vs «ждали материал» → мастер выбирает, кому верить",
-  { x: 4.7, y: 3.08, w: 4.8, h: 0.5, fontSize: 12, italic: true, color: HEX.muted, margin: 0, isTextBox: true });
-card(s, 4.7, 3.7, 2.3, 1.1, "метрика 1");
-s.addText([T("20/20\n", { fontSize: 26, bold: true, color: HEX.ink, fontFace: "Arial" }), T("категорий совпали на\u00A020 остановках", { fontSize: 11, color: HEX.muted })],
-  { x: 4.85, y: 3.75, w: 2.0, h: 1.0, margin: 0, valign: "middle", isTextBox: true });
-card(s, 7.2, 3.7, 2.3, 1.1, "метрика 2");
+s.addImage({ path: IMG("conflict.jpg"), x: 4.7, y: 1.2, w: 4.8, h: 2.13, altText: "Противоречие: станок — поломка, мастер — ожидание сырья; гипотеза с доводами", objectName: "скриншот противоречия" });
+s.addShape(pres.shapes.RECTANGLE, { x: 4.7, y: 1.2, w: 4.8, h: 2.13, fill: { type: "none" }, line: { color: HEX.line, width: 1 }, objectName: "рамка" });
+s.addText("«Защита гидронасоса» vs «ждали материал» → гипотеза с доводами, Enter — подтвердить",
+  { x: 4.7, y: 3.38, w: 4.8, h: 0.3, fontSize: 12, italic: true, color: HEX.muted, margin: 0, isTextBox: true });
+card(s, 4.7, 3.78, 2.3, 1.1, "метрика 1");
+s.addText([T("97 %\n", { fontSize: 26, bold: true, color: HEX.ink, fontFace: "Arial" }), T("точность на\u00A030 новых остановках (LLM\u00A0—\u00A083\u00A0%)", { fontSize: 11, color: HEX.muted })],
+  { x: 4.85, y: 3.83, w: 2.0, h: 1.0, margin: 0, valign: "middle", isTextBox: true });
+card(s, 7.2, 3.78, 2.3, 1.1, "метрика 2");
 s.addText([T("~1 с\n", { fontSize: 26, bold: true, color: HEX.ink, fontFace: "Arial" }), T("ответ LLM, в фоне — экран не ждёт", { fontSize: 11, color: HEX.muted })],
-  { x: 7.35, y: 3.75, w: 2.0, h: 1.0, margin: 0, valign: "middle", isTextBox: true });
-s.addNotes("ИИ в три слоя. Классификатор работает без интернета и учится на решениях мастера. Правила ловят противоречия: если станок пишет одно, а мастер другое — система не угадывает, а просит мастера выбрать. LLM от NVIDIA видит историю станка и даёт рекомендацию: например, поломка гидравлики третий раз за пять смен. Цифры итога считает код — LLM их не придумывает.");
+  { x: 7.35, y: 3.83, w: 2.0, h: 1.0, margin: 0, valign: "middle", isTextBox: true });
+s.addNotes("ИИ в три слоя. Классификатор работает без интернета и учится на решениях мастера. Правила ловят противоречия: если станок пишет одно, а мастер другое — код собирает доводы и предлагает гипотезу, мастер подтверждает одним нажатием. Точность честно проверена на 30 новых остановках: 97 %. LLM от NVIDIA видит историю станка и даёт рекомендацию: например, поломка гидравлики третий раз за пять смен. Цифры итога считает код — LLM их не придумывает.");
 
 // ── 6. демо ──
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Как работает" });
@@ -214,7 +214,7 @@ const demo = [
   ["Остановка 09:40", "обе записи, ИИ «поломка», повтор 3 из 5"],
   ["Исправить на «иное»", "30 мин переходят, простой 50, OEE 76 %"],
   ["Enter на второй", "карточка «Смена разобрана» → дальше"],
-  ["S04: противоречие", "«По станку / По мастеру»"],
+  ["S04: противоречие", "гипотеза с доводами; «Станки» — Парето"],
   ["Эмулятор ТПА", "смена ×300, события вживую"],
 ];
 demo.forEach(([h, d], i) => {
@@ -225,7 +225,7 @@ demo.forEach(([h, d], i) => {
   s.addText(h, { x: x + 0.75, y: y + 0.17, w: 1.95, h: 0.5, fontSize: 15, bold: true, color: HEX.ink, margin: 0, valign: "middle", isTextBox: true });
   s.addText(d, { x: x + 0.2, y: y + 0.8, w: 2.5, h: 0.6, fontSize: 13, color: HEX.muted, margin: 0, valign: "top", isTextBox: true });
 });
-s.addNotes("Перед показом: make reset. 1) Открываю S01 — слева итоги, сверху вывод. 2) Остановка 09:40: станок «падение давления», мастер «устранили течь», ИИ — поломка, и это уже третий раз за пять смен. 3) Нажимаю «иное» — 30 минут переходят, простой 50, OEE 76. 4) Enter на второй — смена разобрана, кнопка к следующей. 5) S04 — противоречие, выбор кому верить. 6) Эмулятор — смена идёт вживую.");
+s.addNotes("Перед показом: make reset. 1) Открываю S01 — слева итоги, сверху вывод. 2) Остановка 09:40: станок «падение давления», мастер «устранили течь», ИИ — поломка, и это уже третий раз за пять смен. 3) Нажимаю «иное» — 30 минут переходят, простой 50, OEE 76. 4) Enter на второй — смена разобрана, кнопка к следующей. 5) S04 — противоречие: гипотеза «ожидание сырья» с доводами, Enter. Экран «Станки»: потери по всем сменам, главная — медленные циклы. 6) Эмулятор — смена идёт вживую.");
 
 // ── 7. архитектура ──
 pres.addSection({ title: "Пилот" });
@@ -247,7 +247,7 @@ boxes.forEach(([h, d, x], i) => {
   s.addText(d, { x: x + 0.15, y: 2.3, w: 1.7, h: 0.95, fontSize: 12, color: i === 0 ? "D4D4D4" : HEX.muted, margin: 0, valign: "top", isTextBox: true });
   s.addShape(pres.shapes.LINE, { x: x - 0.22, y: 2.42, w: 0.18, h: 0, line: { color: HEX.muted, width: 1.5, endArrowType: "triangle" }, objectName: "стрелка" });
 });
-const stack = ["FastAPI", "SQLite → Postgres", "React + Ant Design", "scikit-learn", "NVIDIA NIM", "Docker", "36 тестов · CI"];
+const stack = ["FastAPI", "SQLite → Postgres", "React + Ant Design", "scikit-learn", "NVIDIA NIM", "Docker", "51 тест · CI"];
 let sx = 0.5;
 stack.forEach((t) => {
   const w = 0.22 + t.length * 0.085;
@@ -287,7 +287,7 @@ s.addText("Мастер понимает, почему не выполнен п�
 const crit = [
   ["Боль", "вывод «почему» + причины остановок"],
   ["Работает вживую", "онлайн-демо, эмулятор, медленные циклы"],
-  ["Тех. качество", "журнал событий, 36 тестов в CI, Postgres-ready"],
+  ["Тех. качество", "журнал событий, 51 тест в CI, Postgres-ready"],
   ["Пилот", "Docker, импорт CSV, выгрузка в 1С"],
   ["Удобство", "1 экран, Enter / 1–4, без обучения"],
 ];

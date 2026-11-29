@@ -159,3 +159,26 @@ kbd {
 .track-slow { position: relative; height: 8px; margin-top: 6px; }
 .track-slow > div { position: absolute; top: 0; bottom: 0; border-radius: 4px; cursor: help;
   background: repeating-linear-gradient(90deg, #D48806 0 6px, #F0B95A 6px 9px); }
+
+.evidence { margin: 6px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.evidence li { display: flex; gap: 6px; margin-top: 2px; }
+.evidence li span { font-weight: 700; width: 10px; flex: none; }
+.evidence .pro span { color: #389e0d; }
+.evidence .con span { color: #cf1322; }
+
+.machines { max-width: 1100px; margin: 0 auto; padding: 20px 24px 40px; }
+.hero-num { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; }
+.hero-money { color: var(--muted); font-weight: 600; font-size: 24px; }
+.mtable { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+.mtable th { text-align: left; color: var(--muted); font-weight: 500; font-size: 13px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.mtable td { padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.mtable tr:last-child td { border-bottom: 0; }
+.pareto-row { display: grid; grid-template-columns: 150px 1fr 190px; gap: 12px; align-items: center; font-size: 14px; padding: 5px 0; }
+.pareto-track { height: 14px; background: #f5f5f5; border-radius: 4px; }
+.pareto-track > div { height: 100%; background: #171717; border-radius: 4px; min-width: 3px; }
+@media (max-width: 760px) {
+  .machines { padding: 16px; }
+  .mtable th:nth-child(3), .mtable td:nth-child(3) { display: none; }
+  .pareto-row { grid-template-columns: 110px 1fr; }
+  .pareto-row > span:last-child { grid-column: 1 / -1; }
+}
