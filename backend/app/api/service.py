@@ -38,8 +38,8 @@ class ShiftService:
     def __init__(self, advisor: CauseAdvisor):
         self.advisor = advisor
 
-    def _stop_out(self, st: Stop) -> s.StopOut:
-        sug, question = self.advisor.suggest(st)
+    def _stop_out(self, st: Stop, key: tuple[str, str]) -> s.StopOut:
+        sug, question = self.advisor.suggest(st, notify_key=key)
         return s.StopOut(
             record_id=st.record_id,
             start=_l(st.interval.start),
@@ -58,6 +58,7 @@ class ShiftService:
                 explanation=sug.explanation,
                 question=question,
                 source=sug.source,
+                llm_pending=sug.llm_pending,
                 machine_label=sug.machine.label if sug.machine else None,
                 master_label=sug.master.label if sug.master else None,
             ),
@@ -71,7 +72,7 @@ class ShiftService:
         data = load_shift(session, machine_id, shift_id)
         r = compute(data)
         raw_stops = match_stops(data)
-        stops = [self._stop_out(st) for st in raw_stops]
+        stops = [self._stop_out(st, (machine_id, shift_id)) for st in raw_stops]
         p = data.plan
         return s.ShiftView(
             summary=s.ShiftSummary(

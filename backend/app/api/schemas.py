@@ -57,6 +57,7 @@ class AiOut(BaseModel):
     explanation: str
     question: str
     source: str
+    llm_pending: bool = False
     machine_label: str | None
     master_label: str | None
 

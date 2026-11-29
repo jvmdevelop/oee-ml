@@ -31,6 +31,7 @@ def create_app(db_url: str | None = None, advisor: CauseAdvisor | None = None, s
     factory = make_session_factory(db_url)
     service = ShiftService(advisor or CauseAdvisor())
     bus = EventBus()
+    service.advisor.on_ready = lambda key: bus.publish(*key, ["AI"])  # объяснение LLM готово
     emulators: set[asyncio.Task] = set()
 
     def ingest(session: Session, events: list[NewEvent], source: str) -> int:

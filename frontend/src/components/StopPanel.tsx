@@ -1,5 +1,5 @@
 import { CheckOutlined, RobotOutlined, ToolOutlined, UserOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Descriptions, Empty, Input, Space, Tag, Timeline, Typography } from 'antd'
+import { Alert, Button, Card, Descriptions, Empty, Input, Space, Spin, Tag, Timeline, Typography } from 'antd'
 import { useState } from 'react'
 import { CATEGORY_COLOR, type StopOut, hhmm, num } from '../api'
 
@@ -45,6 +45,7 @@ export function StopPanel({ stop, categories, user, saving, onDecide }: Props) {
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {ai.source === 'classifier' ? 'локальный классификатор' : ai.source.replace('llm:', 'LLM ')}
         </Typography.Text>
+        {ai.llm_pending && <Typography.Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}><Spin size="small" /> LLM готовит объяснение…</Typography.Text>}
       </Card>
 
       {ai.needs_clarification && !stop.confirmed && (

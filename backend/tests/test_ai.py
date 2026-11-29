@@ -70,3 +70,36 @@ def test_advisor_offline_uses_template():
     s, q = adv.suggest(_stop("Сработала защита гидронасоса", "Связь с аварией не подтверждена, ждали материал"))
     assert s.source == "classifier" and s.needs_clarification and q
     assert "разные причины" in s.explanation
+
+
+class FakeLlm(LlmExplainer):
+    """LLM-заглушка: отвечает без сети."""
+
+    def __init__(self):
+        super().__init__(api_key="")
+        self.calls = 0
+
+    @property
+    def enabled(self) -> bool:
+        return True
+
+    def _ask(self, machine_text, master_text, hint):
+        self.calls += 1
+        return parse('{"category": "поломка", "confidence": 0.9, "needs_clarification": false, '
+                     '"explanation": "LLM: течь гидравлики.", "question": ""}', "fake")
+
+
+def test_llm_runs_in_background_and_notifies():
+    import threading
+    done = threading.Event()
+    notified = []
+    adv = CauseAdvisor(llm=FakeLlm(), on_ready=lambda k: (notified.append(k), done.set()))
+    stop = _stop("Зафиксировано падение давления в контуре", "Устранили течь")
+
+    s1, _ = adv.suggest(stop, notify_key=("TPA-01", "S01"))
+    assert s1.source == "classifier"  # экран не ждёт LLM
+    assert done.wait(5) and notified == [("TPA-01", "S01")]
+
+    s2, _ = adv.suggest(stop)
+    assert s2.source == "llm:fake" and s2.explanation.startswith("LLM") and not s2.llm_pending
+    assert adv.llm.calls == 1  # из кэша

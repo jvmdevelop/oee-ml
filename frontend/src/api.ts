@@ -24,6 +24,7 @@ export interface AiOut {
   explanation: string
   question: string
   source: string
+  llm_pending: boolean
   machine_label: string | null
   master_label: string | null
 }

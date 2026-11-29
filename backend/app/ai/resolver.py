@@ -20,6 +20,7 @@ class Suggestion:
     master: Prediction | None
     explanation: str = ""
     source: str = "classifier"  # classifier | llm
+    llm_pending: bool = False  # LLM считает в фоне
 
 
 def _informative(p: Prediction | None) -> bool:
