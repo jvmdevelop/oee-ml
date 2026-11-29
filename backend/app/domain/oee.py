@@ -61,7 +61,7 @@ def compute(data: ShiftData) -> OeeResult:
         run_s=run_s,
         stop_s=stop_s,
         no_signal_s=no_signal_s,
-        coverage=covered_s / planned_s if planned_s else 0.0,
+        coverage=covered_s / planned_s if planned_s else 1.0,
         total=total,
         good=good,
         rejected=rejected,

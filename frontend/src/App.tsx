@@ -1,5 +1,5 @@
-import { DownloadOutlined, PlayCircleOutlined, UploadOutlined } from '@ant-design/icons'
-import { Alert, App as AntApp, Button, Col, Input, Layout, Row, Select, Space, Spin, Tag, Typography, Upload } from 'antd'
+import { DownloadOutlined, PlayCircleFilled, UploadOutlined, UserOutlined } from '@ant-design/icons'
+import { App as AntApp, Button, Input, Select, Spin, Upload } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type ShiftSummary, type ShiftView, api, pct } from './api'
 import { Kpis } from './components/Kpis'
@@ -110,18 +110,17 @@ export default function App() {
 
   const stop = view?.stops.find((s) => s.record_id === stopId)
 
+  const sm = view?.summary
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Layout.Header style={{ background: '#001529', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', height: 'auto', padding: '8px 16px' }}>
-        <Typography.Title level={4} style={{ color: '#fff', margin: 0 }}>Разбор смены ТПА</Typography.Title>
-        <Select style={{ minWidth: 280 }} value={current} onChange={setCurrent}
-          options={shifts.map((s) => ({
-            value: key(s),
-            label: <span>{s.in_progress && <Tag color="green">LIVE</Tag>}{s.machine_id} · {s.shift_id} · {s.product} · {s.start.slice(0, 10)} · OEE {pct(s.oee, 0)} {s.open_stops > 0 && <Tag color="orange">{s.open_stops}</Tag>}</span>,
-          }))} />
-        <Space style={{ marginLeft: 'auto' }} wrap>
-          {llm !== undefined && <Tag color={llm ? 'green' : 'default'}>{llm ? 'LLM подключена' : 'ИИ офлайн (классификатор)'}</Tag>}
-          <Input style={{ width: 160 }} value={user} prefix="👤"
+    <>
+      <header className="topbar">
+        <div className="logo"><span className="logo-mark">OEE</span>Разбор смены</div>
+        <nav className="topbar-nav">
+          <span className="active">Смена</span>
+          <span>Raduga KDR · Петропавловск</span>
+        </nav>
+        <div className="topbar-right">
+          <Input style={{ width: 170, borderRadius: 999 }} value={user} prefix={<UserOutlined style={{ color: '#a3a3a3' }} />}
             onChange={(e) => { setUser(e.target.value); try { localStorage.setItem('oee-user', e.target.value) } catch { /* приватный режим */ } }} />
           <Upload multiple accept=".csv" showUploadList={false} beforeUpload={() => false}
             onChange={async ({ fileList }) => {
@@ -133,40 +132,68 @@ export default function App() {
                 await loadShifts()
               } catch (e) { message.error(String(e)) }
             }}>
-            <Button icon={<UploadOutlined />}>Загрузить CSV</Button>
+            <Button icon={<UploadOutlined />}>CSV</Button>
           </Upload>
-          <Button icon={<PlayCircleOutlined />} onClick={startEmulator}>Эмулятор ТПА</Button>
-          {view && <Button icon={<DownloadOutlined />} href={api.exportUrl(view.summary.machine_id, view.summary.shift_id)}>Выгрузка для 1С</Button>}
-        </Space>
-      </Layout.Header>
+          {sm && <Button icon={<DownloadOutlined />} href={api.exportUrl(sm.machine_id, sm.shift_id)}>Выгрузка для 1С</Button>}
+          <Button type="primary" icon={<PlayCircleFilled />} onClick={startEmulator}>Эмулятор ТПА</Button>
+        </div>
+      </header>
 
-      <Layout.Content style={{ padding: 16, maxWidth: 1400, width: '100%', margin: '0 auto' }}>
-        {error && <Alert type="error" message="Нет связи с сервером" description={error} showIcon closable style={{ marginBottom: 12 }} />}
-        {!view ? <Spin size="large" style={{ display: 'block', marginTop: 80 }} /> : (
-          <Space direction="vertical" size={12} style={{ width: '100%' }}>
-            {view.summary.in_progress && (
-              <Alert type="success" showIcon message="Смена идёт — данные поступают со станка в реальном времени"
-                description="OEE и потери — за прошедшее плановое время; недовыпуск — от задания на всю смену." />
-            )}
-            {view.summary.open_stops > 0 && (
-              <Alert type="warning" showIcon message={`Остановок без решения мастера: ${view.summary.open_stops}`} />
-            )}
-            {view.times.coverage < 1 && (
-              <Alert type="info" showIcon message={`Данные неполные: покрытие ${pct(view.times.coverage)} · нет связи ${Math.round(view.times.no_signal_min)} мин`}
-                description="Время без связи не считается простоем; недовыпуск частично объясняется пропуском данных." />
-            )}
-            <Kpis v={view} />
-            <Losses v={view} />
-            <ShiftTimeline v={view} selected={stopId} onSelect={setStopId} />
-            <Row gutter={[12, 12]}>
-              <Col xs={24} lg={9}><StopList v={view} selected={stopId} onSelect={setStopId} /></Col>
-              <Col xs={24} lg={15}>
-                <StopPanel key={stopId} stop={stop} categories={view.categories} user={user} saving={saving} onDecide={decide} />
-              </Col>
-            </Row>
-          </Space>
+      <section className="hero">
+        {llm !== undefined && (
+          <span className="pill">
+            <span className="dot" style={{ background: llm ? '#22c55e' : '#a3a3a3' }} />
+            {llm ? <>ИИ: <b>классификатор + LLM NVIDIA</b></> : <>ИИ офлайн: <b>локальный классификатор</b></>}
+          </span>
         )}
-      </Layout.Content>
-    </Layout>
+        <h1>Почему станок не выполнил план?</h1>
+        <div className="hero-picker">
+          <Select size="large" style={{ width: '100%' }} value={current} onChange={setCurrent} placeholder="Выберите смену"
+            options={shifts.map((s) => ({
+              value: key(s),
+              label: <span>{s.in_progress && <b style={{ color: '#16a34a' }}>● LIVE · </b>}{s.machine_id} · {s.shift_id} · {s.product} · {s.start.slice(0, 10)} · OEE {pct(s.oee, 0)}{s.open_stops > 0 && <span style={{ color: '#d48806' }}> · открыто {s.open_stops}</span>}</span>,
+            }))} />
+        </div>
+        {view && (
+          <div className="chips">
+            {view.summary.in_progress && <span className="pill"><span className="dot" style={{ background: '#22c55e' }} />Смена идёт · данные со станка вживую</span>}
+            <span className="pill"><span className="dot" style={{ background: view.summary.open_stops ? '#d48806' : '#22c55e' }} />
+              {view.summary.open_stops ? `Без решения мастера: ${view.summary.open_stops}` : 'Все остановки разобраны'}</span>
+            {view.times.coverage < 1 && !view.summary.in_progress && (
+              <span className="pill"><span className="dot" style={{ background: '#a3a3a3' }} />Покрытие данными {pct(view.times.coverage)} · нет связи {Math.round(view.times.no_signal_min)} мин</span>
+            )}
+            <span className="pill muted">План {view.times.planned_min.toFixed(0)} мин · работа {view.times.run_min.toFixed(0)} · простой {view.times.stop_min.toFixed(0)}</span>
+          </div>
+        )}
+      </section>
+
+      <main className="page">
+        {error && <div className="notice" style={{ borderColor: '#ffccc7', background: '#fff2f0' }}><b>Нет связи с сервером.</b> {error}</div>}
+        {!view ? <Spin size="large" style={{ display: 'block', marginTop: 40 }} /> : (
+          <>
+            <div className="section" style={{ marginTop: 8 }}>
+              <div className="section-head"><h2>Итоги смены</h2>
+                {view.summary.in_progress && <span className="hint">OEE — за прошедшее время; недовыпуск — от задания на смену</span>}</div>
+              <Kpis v={view} />
+            </div>
+            <div className="section">
+              <div className="section-head"><h2>Куда делись изделия</h2><span className="hint">от теоретического максимума к факту</span></div>
+              <Losses v={view} />
+            </div>
+            <div className="section">
+              <div className="section-head"><h2>Лента смены</h2><span className="hint">клик по остановке — разбор</span></div>
+              <ShiftTimeline v={view} selected={stopId} onSelect={setStopId} />
+            </div>
+            <div className="section">
+              <div className="section-head"><h2>Остановки</h2><span className="hint">ИИ предлагает — мастер решает</span></div>
+              <div className="grid-stops">
+                <StopList v={view} selected={stopId} onSelect={setStopId} />
+                <StopPanel key={stopId} stop={stop} categories={view.categories} user={user} saving={saving} onDecide={decide} />
+              </div>
+            </div>
+          </>
+        )}
+      </main>
+    </>
   )
 }
