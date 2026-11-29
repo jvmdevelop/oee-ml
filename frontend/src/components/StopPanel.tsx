@@ -1,7 +1,6 @@
 import { CheckOutlined, ExclamationCircleOutlined, RobotOutlined, ToolOutlined, UserOutlined } from '@ant-design/icons'
 import { Button, Empty, Input, Spin, Timeline } from 'antd'
-import { useState } from 'react'
-import { CATEGORY_COLOR, type StopOut, hhmm, num } from '../api'
+import { CATEGORY_COLOR, type StopOut, conflictChoices, hhmm, num, primaryChoice } from '../api'
 
 const REASON: Record<string, string> = {
   agree: 'записи согласны',
@@ -16,13 +15,28 @@ interface Props {
   categories: string[]
   user: string
   saving: boolean
-  onDecide: (category: string, comment: string) => void
+  comment: string
+  onComment: (v: string) => void
+  onDecide: (category: string) => void
+}
+
+const label = (l: string) => (l === 'неясно' ? 'не называет причину' : `указывает на: ${l}`)
+
+const GENERIC = 'Уточните причину остановки.'
+function clarifyText(stop: StopOut): string {
+  const { ai } = stop
+  if (ai.question && ai.question !== GENERIC) return ai.question
+  if (ai.reason === 'conflict') return `Станок указывает на «${ai.machine_label}», мастер — на «${ai.master_label}». Что было на самом деле?`
+  if (ai.reason === 'no_info') return 'Ни станок, ни мастер не назвали причину. Выберите категорию по факту.'
+  if (ai.reason === 'machine_only') return 'Заметка мастера не называет причину — проверьте вывод по сообщению станка.'
+  return GENERIC
 }
 
 const Dot = ({ c }: { c: string }) => <span className="dot" style={{ background: CATEGORY_COLOR[c] }} />
 
-export function StopPanel({ stop, categories, user, saving, onDecide }: Props) {
-  const [comment, setComment] = useState('')
+const Key = ({ k }: { k: string }) => <kbd style={{ marginLeft: 'auto' }}>{k}</kbd>
+
+export function StopPanel({ stop, categories, user, saving, comment, onComment, onDecide }: Props) {
   if (!stop) return <div className="box"><Empty description="Выберите остановку на ленте или в списке" /></div>
   const ai = stop.ai
 
@@ -40,14 +54,14 @@ export function StopPanel({ stop, categories, user, saving, onDecide }: Props) {
           <div className="record-label"><ToolOutlined /> Станок</div>
           <div>
             {stop.machine.length ? stop.machine.map((m) => <div key={m.record_id} className="quote"><span className="num kpi-sub">{hhmm(m.start)}</span> «{m.text}»</div>) : <i className="kpi-sub">нет сообщения</i>}
-            {ai.machine_label && <div className="kpi-sub">классификатор → {ai.machine_label}</div>}
+            {ai.machine_label && <div className="kpi-sub">{label(ai.machine_label)}</div>}
           </div>
         </div>
         <div className="record">
           <div className="record-label"><UserOutlined /> Мастер</div>
           <div>
             {stop.master.length ? stop.master.map((n) => <div key={n.record_id} className="quote"><span className="num kpi-sub">{hhmm(n.start)}–{n.end && hhmm(n.end)}</span> «{n.text}»</div>) : <i className="kpi-sub">нет заметки</i>}
-            {ai.master_label && <div className="kpi-sub">классификатор → {ai.master_label}</div>}
+            {ai.master_label && <div className="kpi-sub">{label(ai.master_label)}</div>}
           </div>
         </div>
       </div>
@@ -70,7 +84,7 @@ export function StopPanel({ stop, categories, user, saving, onDecide }: Props) {
       {ai.needs_clarification && !stop.confirmed && (
         <div className="notice" style={{ marginTop: 12, borderColor: '#ffd591', background: '#fffbf0' }}>
           <ExclamationCircleOutlined style={{ color: '#d48806', marginTop: 3 }} />
-          <div><b>Нужно уточнить причину.</b> {ai.question || 'Записи станка и мастера расходятся.'}</div>
+          <div><b>Нужно уточнить причину.</b> {clarifyText(stop)}</div>
         </div>
       )}
 
@@ -78,19 +92,48 @@ export function StopPanel({ stop, categories, user, saving, onDecide }: Props) {
         Решение мастера
         {stop.decision && <span className="pill" style={{ padding: '2px 10px', fontSize: 13 }}><Dot c={stop.decision.category} />{stop.decision.category}</span>}
       </div>
-      <Button type="primary" size="large" block icon={<CheckOutlined />} loading={saving} style={{ marginTop: 10, height: 46 }}
-        onClick={() => onDecide(ai.category, comment)}>
-        Подтвердить «{ai.category}»
-      </Button>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-        {categories.filter((c) => c !== ai.category).map((c) => (
-          <Button key={c} size="large" className="cat-btn" disabled={saving} onClick={() => onDecide(c, comment)}>
-            <span className="pill" style={{ border: 0, padding: 0, background: 'transparent' }}><Dot c={c} />{c}</span>
-          </Button>
-        ))}
-      </div>
+      {(() => {
+        const primary = primaryChoice(stop)
+        const choices = conflictChoices(stop)
+        const keyOf = (c: string) => String(categories.indexOf(c) + 1)
+        const rest = categories.filter((c) => c !== primary && !choices.some((x) => x.category === c))
+        return (
+          <>
+            {primary && (
+              <Button type="primary" size="large" block icon={<CheckOutlined />} loading={saving} style={{ marginTop: 10, height: 46 }}
+                onClick={() => onDecide(primary)}>
+                {stop.confirmed && stop.decision?.category === primary ? 'Оставить' : 'Подтвердить'} «{primary}» <kbd style={{ background: 'transparent', color: '#fff', borderColor: '#525252' }}>Enter</kbd>
+              </Button>
+            )}
+            {choices.length > 0 && (
+              <>
+                <div className="kpi-sub" style={{ marginTop: 10 }}>Записи расходятся — выберите, кому верить:</div>
+                <div className="choice-row">
+                  {choices.map((c) => (
+                    <Button key={c.label} size="large" disabled={saving} onClick={() => onDecide(c.category)}
+                      style={{ borderColor: CATEGORY_COLOR[c.category] }}>
+                      <span className="kpi-sub" style={{ margin: 0 }}>{c.label}</span>
+                      <span className="pill" style={{ border: 0, padding: 0, background: 'transparent', fontWeight: 600, width: '100%' }}>
+                        <Dot c={c.category} />{c.category}<Key k={keyOf(c.category)} />
+                      </span>
+                    </Button>
+                  ))}
+                </div>
+              </>
+            )}
+            {!primary && choices.length === 0 && <div className="kpi-sub" style={{ marginTop: 10 }}>Причина не названа — выберите категорию:</div>}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+              {rest.map((c) => (
+                <Button key={c} size="large" className="cat-btn" disabled={saving} onClick={() => onDecide(c)}>
+                  <span className="pill" style={{ border: 0, padding: 0, background: 'transparent' }}><Dot c={c} />{c}<kbd>{keyOf(c)}</kbd></span>
+                </Button>
+              ))}
+            </div>
+          </>
+        )
+      })()}
       <Input.TextArea style={{ marginTop: 10 }} placeholder="Комментарий (необязательно)" value={comment}
-        onChange={(e) => setComment(e.target.value)} autoSize maxLength={500} />
+        onChange={(e) => onComment(e.target.value)} autoSize maxLength={500} />
       <div className="kpi-sub">Сохраняется от имени: {user}</div>
 
       {stop.history.length > 0 && (

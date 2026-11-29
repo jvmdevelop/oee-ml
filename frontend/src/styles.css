@@ -111,3 +111,14 @@ body {
 .notice b { font-weight: 600; }
 .notice + .notice { margin-top: 8px; }
 .cat-btn.ant-btn { border-radius: 999px; }
+
+.pill-cta { cursor: pointer; font: inherit; font-size: 14px; border-color: #ffd591; background: #fffbf0; transition: background .15s; }
+.pill-cta:hover { background: #fff3d6; }
+kbd {
+  display: inline-block; min-width: 18px; padding: 0 5px; margin: 0 2px; border: 1px solid var(--border-strong);
+  border-bottom-width: 2px; border-radius: 5px; background: var(--card); font: 11px/16px 'Geist Mono', ui-monospace, monospace; color: var(--text); text-align: center;
+}
+.sticky-panel { scroll-margin-top: 70px; }
+@media (min-width: 901px) { .sticky-panel { position: sticky; top: 64px; } }
+.choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.choice-row .ant-btn { height: auto; padding: 10px 12px; display: flex; flex-direction: column; align-items: flex-start; white-space: normal; text-align: left; }

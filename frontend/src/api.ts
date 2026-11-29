@@ -97,3 +97,18 @@ export const CATEGORY_COLOR: Record<string, string> = {
   'иное': '#8c8c8c',
   'не определено': '#d9d9d9',
 }
+
+// что предложить мастеру основной кнопкой: при противоречии / без причины — ничего (выбор за мастером)
+export function primaryChoice(stop: StopOut): string | null {
+  if (stop.ai.reason === 'conflict' || stop.ai.reason === 'no_info') return null
+  return stop.ai.category
+}
+
+// варианты при противоречии: что говорит станок и что мастер
+export function conflictChoices(stop: StopOut): { label: string; category: string }[] {
+  if (stop.ai.reason !== 'conflict') return []
+  const out = []
+  if (stop.ai.machine_label) out.push({ label: 'По станку', category: stop.ai.machine_label })
+  if (stop.ai.master_label && stop.ai.master_label !== stop.ai.machine_label) out.push({ label: 'По мастеру', category: stop.ai.master_label })
+  return out
+}

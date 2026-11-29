@@ -1,7 +1,7 @@
 import { type ShiftView, num } from '../api'
 
 // «Куда делись изделия»: от теоретического максимума к факту
-export function Losses({ v }: { v: ShiftView }) {
+export function Losses({ v, onStops }: { v: ShiftView; onStops?: () => void }) {
   const max = v.output.theoretical_max || 1
   const parts = [
     { label: 'годные', value: v.output.good, color: '#389e0d' },
@@ -13,8 +13,9 @@ export function Losses({ v }: { v: ShiftView }) {
     <div className="box">
       <div className="bar">
         {parts.map((p, i) => (
-          <div key={p.label} title={`${p.label}: ${num(p.value)}`}
-            style={{ flex: `${Math.max(p.value, 0) / max} 0 0`, background: p.color }}>
+          <div key={p.label} title={p.label === 'остановки' ? 'К разбору остановок' : `${p.label}: ${num(p.value)}`}
+            onClick={p.label === 'остановки' ? onStops : undefined}
+            style={{ flex: `${Math.max(p.value, 0) / max} 0 0`, background: p.color, cursor: p.label === 'остановки' ? 'pointer' : 'default' }}>
             <span className="num">{i === 0 ? num(p.value) : `−${num(p.value)}`}</span>
           </div>
         ))}
