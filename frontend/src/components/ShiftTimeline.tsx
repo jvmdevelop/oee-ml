@@ -9,6 +9,10 @@ const STATE_COLOR: Record<string, string> = {
 const SLOW = 'repeating-linear-gradient(90deg, #D48806 0 6px, #F0B95A 6px 9px)'
 const STATE_LABEL: Record<string, string> = { RUN: 'работа', STOP: 'остановка', BREAK: 'перерыв', NO_SIGNAL: 'нет связи' }
 
+// Лента смены: интервалы STATE из events как есть (RUN / STOP / BREAK / NO_SIGNAL), без пересчёта.
+// Цвет остановки — её категория: последний DECISION мастера, без решения — подсказка ИИ.
+// Медленные циклы (v.slow, backend/app/domain/cycles.py): серии CYCLE подряд с duration_s > идеальный цикл × 1,05;
+//   −шт = Σ (duration_s − идеальный цикл) / время на изделие.
 export function ShiftTimeline({ v, selected, onSelect }: { v: ShiftView; selected?: string; onSelect: (id: string) => void }) {
   const t0 = Date.parse(v.summary.start)
   const span = Date.parse(v.summary.end) - t0

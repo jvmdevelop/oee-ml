@@ -27,6 +27,13 @@ function Trend({ points }: { points: Analytics['machines'][number]['shifts'] }) 
   )
 }
 
+// Экран «Станки»: сводка по всем завершённым сменам. Считает бэкенд: GET /api/analytics, backend/app/domain/analytics.py.
+// Для каждой смены берётся тот же расчёт, что на экране смены (oee.py по событиям events), затем суммируется:
+//   потеряно, шт   = Σ по сменам: остановки (минуты STOP × 60 / время на изделие) + медленные циклы + брак
+//   OEE станка     = Σ годные × время на изделие / Σ (плановое время − NO_SIGNAL) — взвешено по времени, не среднее процентов
+//   недовыпуск     = Σ max(план − годные, 0)
+//   Парето         = потери в штуках по категориям: остановки — по DECISION мастера, без решения — по подсказке ИИ
+//   деньги         = штуки × цена изделия из PIECE_PRICES; нет цены хоть у одного изделия → деньги не показываем
 export function Machines({ onOpen }: { onOpen: (machine: string, shift: string) => void }) {
   const [a, setA] = useState<Analytics>()
   const [error, setError] = useState<string>()

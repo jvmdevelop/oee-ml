@@ -1,21 +1,36 @@
 import { Progress, Tooltip } from 'antd'
 import { CATEGORY_COLOR, type ShiftView, num, pct } from '../api'
 
-// Левая колонка: итоги смены — всегда на виду, пока мастер разбирает остановки
+// Левая колонка: итоги смены — всегда на виду, пока мастер разбирает остановки.
+// Все цифры считает бэкенд (GET /api/shifts/{станок}/{смена}, backend/app/domain/oee.py); здесь только вывод.
+// Источник — таблица events (docs/db.md), события одной смены (machine_id + shift_id):
+//   SHIFT_PLAN — плановое время, идеальный цикл, гнёзда, план годных; STATE — интервалы RUN / STOP / NO_SIGNAL;
+//   QUALITY — выпуск и брак от ОТК; DECISION — причина остановки от мастера.
 export function Summary({ v, onStops }: { v: ShiftView; onStops: () => void }) {
   const o = v.output
+  // теоретический максимум = плановое время / (идеальный цикл / гнёзда): столько сделали бы без потерь (S01: 1 800)
   const max = o.theoretical_max || 1
+  // «Куда делись изделия»: максимум = годные + потери (losses — в штуках, oee.py):
+  //   остановки       = (плановое время − RUN − NO_SIGNAL) / время на изделие
+  //   медленные циклы = (RUN − выпуск × время на изделие) / время на изделие
+  //   брак            = QUALITY.rejected
   const losses = [
     { label: 'годные', value: o.good, color: '#389e0d' },
     { label: 'остановки', value: v.losses.availability, color: '#cf1322' },
     { label: 'медленные циклы', value: v.losses.performance, color: '#d48806' },
     { label: 'брак', value: v.losses.quality, color: '#722ed1' },
   ]
+  // OEE = доступность × скорость × качество (S01: 88,89 % × 90 % × 95 % = 76 %):
+  //   доступность = Σ RUN / (плановое время − Σ NO_SIGNAL)      — нет связи не считаем простоем
+  //   скорость    = выпуск × (идеальный цикл / гнёзда) / Σ RUN
+  //   качество    = (выпуск − брак) / выпуск                    — выпуск и брак из QUALITY
   const parts = [
     { label: 'Доступность', value: v.oee.availability, hint: 'доля времени, когда станок работал' },
     { label: 'Скорость', value: v.oee.performance, hint: 'насколько циклы близки к идеальному' },
     { label: 'Качество', value: v.oee.quality, hint: 'доля годных изделий' },
   ]
+  // простой по причинам: минуты каждой STOP (по её границам) → категория из последнего DECISION,
+  // а где решения нет — подсказка ИИ (backend/app/domain/stops.py: minutes_by_category). Сумма = Σ STOP (S01: 50 мин)
   const totalMin = Object.values(v.minutes_by_category).reduce((a, b) => a + b, 0)
 
   return (
@@ -40,6 +55,7 @@ export function Summary({ v, onStops }: { v: ShiftView; onStops: () => void }) {
         ))}
       </div>
 
+      {/* план = SHIFT_PLAN.target_good; годные = выпуск − брак (QUALITY); не хватило = max(план − годные, 0) */}
       <div className="side-block">
         <div className="stat-row"><span>План</span><b className="num">{num(o.target_good)}</b></div>
         <div className="stat-row"><span>Сделано годных</span><b className="num">{num(o.good)}</b></div>

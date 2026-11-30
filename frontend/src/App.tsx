@@ -11,6 +11,12 @@ import { Machines } from './components/Machines'
 
 const key = (s: { machine_id: string; shift_id: string }) => `${s.machine_id}/${s.shift_id}`
 
+// Роли без логина (прототип): переключатель в шапке, хранится в браузере; сервер роль не проверяет.
+// мастер — разбор смены и решения; админ — то же + экран «Станки», импорт CSV, эмулятор, сброс демо
+type Role = 'master' | 'admin'
+const ROLE_KEY = 'oee-role'
+const loadRole = (): Role => { try { return localStorage.getItem(ROLE_KEY) === 'admin' ? 'admin' : 'master' } catch { return 'master' } }
+
 export default function App() {
   const { message } = AntApp.useApp()
   const [shifts, setShifts] = useState<ShiftSummary[]>([])
@@ -25,6 +31,13 @@ export default function App() {
   const [demo, setDemo] = useState(false)  // публичное демо: можно сбросить данные
   const [editing, setEditing] = useState(false)  // правка уже разобранной смены
   const [mode, setMode] = useState<'shift' | 'machines'>('shift')  // разбор смены | аналитика станков
+  const [role, setRole] = useState<Role>(loadRole)
+  const isAdmin = role === 'admin'
+  const changeRole = (r: Role) => {
+    setRole(r)
+    if (r === 'master') setMode('shift')  // «Станки» — только админу
+    try { localStorage.setItem(ROLE_KEY, r) } catch { /* приватный режим */ }
+  }
   const panelRef = useRef<HTMLDivElement>(null)
 
   const loadShifts = useCallback(async () => {
@@ -181,17 +194,19 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="logo"><Logo height={24} /></div>
-        <Segmented value={mode} onChange={(v) => setMode(v as 'shift' | 'machines')}
-          options={[{ value: 'shift', label: 'Разбор смены' }, { value: 'machines', label: 'Станки' }]} />
+        {isAdmin && <Segmented value={mode} onChange={(v) => setMode(v as 'shift' | 'machines')}
+          options={[{ value: 'shift', label: 'Разбор смены' }, { value: 'machines', label: 'Станки' }]} />}
         {mode === 'shift' && <Select style={{ width: 400, maxWidth: '100%' }} value={current} onChange={setCurrent} placeholder="Выберите смену"
           options={shifts.map((s) => ({
             value: key(s),
             label: <span>{s.in_progress && <b style={{ color: '#16a34a' }}>● LIVE · </b>}{s.machine_id} · {s.shift_id} · {s.product} · {s.start.slice(0, 10)}{s.open_stops > 0 && <span style={{ color: '#d48806' }}> · открыто {s.open_stops}</span>}</span>,
           }))} />}
         <div className="topbar-right">
+          <Segmented value={role} onChange={(v) => changeRole(v as Role)} title="Роль (без входа — прототип)"
+            options={[{ value: 'master', label: 'Мастер' }, { value: 'admin', label: 'Админ' }]} />
           <Input style={{ width: 170, borderRadius: 999 }} value={user} prefix={<UserOutlined style={{ color: '#a3a3a3' }} />}
             onChange={(e) => { setUser(e.target.value); try { localStorage.setItem('oee-user', e.target.value) } catch { /* приватный режим */ } }} />
-          <Upload multiple accept=".csv" showUploadList={false} beforeUpload={() => false}
+          {isAdmin && <Upload multiple accept=".csv" showUploadList={false} beforeUpload={() => false}
             onChange={async ({ fileList }) => {
               const files = fileList.map((f) => f.originFileObj).filter(Boolean) as File[]
               if (files.length === 0 || files.length !== fileList.length) return
@@ -202,15 +217,15 @@ export default function App() {
               } catch (e) { message.error(String(e)) }
             }}>
             <Button icon={<UploadOutlined />}>CSV</Button>
-          </Upload>
+          </Upload>}
           {sm && mode === 'shift' && <Button icon={<DownloadOutlined />} href={api.exportUrl(sm.machine_id, sm.shift_id)}>Выгрузка для 1С</Button>}
-          {demo && <Button icon={<ReloadOutlined />} onClick={resetDemo} title="Вернуть исходные данные (для проверки жюри)">Сбросить демо</Button>}
-          <Button type="primary" icon={<PlayCircleFilled />} onClick={startEmulator}>Эмулятор ТПА</Button>
+          {isAdmin && demo && <Button icon={<ReloadOutlined />} onClick={resetDemo} title="Вернуть исходные данные (для проверки жюри)">Сбросить демо</Button>}
+          {isAdmin && <Button type="primary" icon={<PlayCircleFilled />} onClick={startEmulator}>Эмулятор ТПА</Button>}
         </div>
       </header>
 
       {error && <div className="notice" style={{ margin: 12, borderColor: '#ffccc7', background: '#fff2f0' }}><b>Нет связи с сервером.</b> {error}</div>}
-      {mode === 'machines' ? <Machines onOpen={(m, s) => { setCurrent(`${m}/${s}`); setMode('shift') }} /> : !view ? <Spin size="large" style={{ display: 'block', marginTop: 80 }} /> : (
+      {isAdmin && mode === 'machines' ? <Machines onOpen={(m, s) => { setCurrent(`${m}/${s}`); setMode('shift') }} /> : !view ? <Spin size="large" style={{ display: 'block', marginTop: 80 }} /> : (
         <div className="app" style={{ opacity: loading ? 0.5 : 1, transition: 'opacity .2s' }}>
           <Summary v={view} onStops={goToOpenStops} />
 
@@ -221,12 +236,15 @@ export default function App() {
               {view.summary.open_stops > 0
                 ? <button className="pill pill-cta" onClick={goToOpenStops}><span className="dot" style={{ background: '#d48806' }} />Ждут решения: {view.summary.open_stops}</button>
                 : view.stops.length > 0 && <span className="pill"><span className="dot" style={{ background: '#22c55e' }} />Все разобраны ✓</span>}
+              {/* покрытие = (плановое время − Σ NO_SIGNAL) / плановое время */}
               {view.times.coverage < 1 && !view.summary.in_progress && (
                 <span className="pill"><span className="dot" style={{ background: '#a3a3a3' }} />Нет связи {Math.round(view.times.no_signal_min)} мин — данные неполные</span>
               )}
               {!done && <span className="hint" style={{ marginLeft: 'auto' }}><kbd>↑</kbd><kbd>↓</kbd> выбор · <kbd>Enter</kbd> подтвердить · <kbd>1</kbd>–<kbd>4</kbd> категория</span>}
             </div>
 
+            {/* итог смены (backend/app/domain/insight.py): факты считает код — недовыпуск, главная потеря в штуках
+                (минуты STOP × 60 / время на изделие), медленные циклы, нет связи; LLM только формулирует фразу */}
             <div className="insight">
               <div className="insight-title">{view.output.shortfall > 0 ? "Почему не выполнили план" : "Итог смены"} {view.insight.pending && <Spin size="small" />}</div>
               <div className="insight-text">{view.insight.text}</div>

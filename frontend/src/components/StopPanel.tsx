@@ -40,6 +40,7 @@ export function StopPanel({ stop, categories, user, saving, comment, onComment, 
   return (
     <div className="box">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        {/* минуты — по границам интервала STATE=STOP (ts_end − ts); заметка мастера длительность не меняет */}
         <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.03em' }} className="num">
           {hhmm(stop.start)}–{hhmm(stop.end)} · {num(stop.minutes)} мин
         </div>
@@ -74,10 +75,13 @@ export function StopPanel({ stop, categories, user, saving, comment, onComment, 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span className="kpi-sub" style={{ margin: 0 }}>Вероятная причина</span>
           <span className="pill" style={{ padding: '3px 12px', fontWeight: 600 }}><Dot c={ai.category} />{ai.category}</span>
+          {/* уверенность — вероятность класса у классификатора (TF-IDF + LogReg); при расхождении станка и мастера снижается (backend/app/ai/resolver.py). На OEE не влияет */}
           <span className="num kpi-sub" style={{ margin: 0 }}>уверенность {Math.round(ai.confidence * 100)} %</span>
           {ai.llm_pending && <Spin size="small" style={{ marginLeft: 'auto' }} />}
         </div>
         <div style={{ marginTop: 10 }}>{ai.explanation}</div>
+        {/* повторяемость (backend/app/domain/insight.py: find_repeat): остановки этого станка во всех сменах
+            с той же категорией (DECISION, без решения — классификатор); показываем, если смен ≥ 2; минуты — Σ STOP */}
         {stop.repeat && (
           <div className="repeat">
             <HistoryOutlined />

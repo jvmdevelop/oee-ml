@@ -10,7 +10,3 @@ data/*.zip
 Кейс 2 - OEE.pdf
 data/jury/
 
-# личные файлы работы с ИИ
-hti.md
-CLAUDE.md
-AGENTS.md

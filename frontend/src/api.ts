@@ -54,11 +54,16 @@ export interface StopOut {
 
 export interface StateOut { record_id: string; start: string; end: string; state: string }
 
+// экран смены: проекция событий events одной смены (docs/db.md); числа — backend/app/domain/oee.py
 export interface ShiftView {
   summary: ShiftSummary
+  // штуки: план — SHIFT_PLAN.target_good; total / rejected — QUALITY; good = total − rejected
   output: { target_good: number; good: number; shortfall: number; rejected: number; total: number; theoretical_max: number }
+  // доли 0..1; oee = availability × performance × quality
   oee: { availability: number; performance: number; quality: number; oee: number }
+  // минуты: planned — SHIFT_PLAN.planned_seconds (перерыв уже вычтен); run / stop / no_signal — Σ интервалов STATE
   times: { planned_min: number; run_min: number; stop_min: number; no_signal_min: number; coverage: number }
+  // потери в штуках от теоретического максимума: стояли / медленные циклы / брак
   losses: { availability: number; performance: number; quality: number }
   states: StateOut[]
   stops: StopOut[]
